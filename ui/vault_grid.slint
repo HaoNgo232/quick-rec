@@ -1,0 +1,169 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { ClipItem } from "types.slint";
+import { ClipCard } from "clip_card.slint";
+import { VideoIcon, SearchIcon } from "icons.slint";
+
+export component VaultGrid inherits Rectangle {
+    in property <[ClipItem]> clips: [];
+    in property <int> total_clips_count: 0;
+    in property <string> search_query: "";
+    in property <int> copied_clip_id: -1;
+    in property <string> region_hotkey: "Super+Shift+R";
+
+    callback clear_search();
+    callback preview_clip(int);
+    callback copy_clip_path(int);
+    callback open_clip_external(int);
+    callback delete_clip(int);
+
+    background: Theme.bg;
+
+    // Empty state: No clips in Vault
+    if (root.total_clips_count == 0): VerticalLayout {
+        alignment: center;
+        spacing: 12px;
+        padding: 32px;
+
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            width: 48px;
+            height: 48px;
+            border-radius: 24px;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: Theme.border;
+
+            VideoIcon {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: 20px;
+                height: 20px;
+                icon_color: Theme.text-muted;
+            }
+        }
+
+        Text {
+            text: "No clips in Vault";
+            font-size: 14px;
+            font-weight: 500;
+            color: Theme.text-light;
+            horizontal-alignment: center;
+        }
+
+        Text {
+            text: "Press " + root.region_hotkey + " or click Record Region to capture your first clip!";
+            font-size: 12px;
+            color: Theme.text-muted;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+
+    // Empty state: Search returned no matches
+    if (root.total_clips_count > 0 && root.clips.length == 0): VerticalLayout {
+        alignment: center;
+        spacing: 10px;
+        padding: 32px;
+
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            width: 48px;
+            height: 48px;
+            border-radius: 24px;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: Theme.border;
+
+            SearchIcon {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: 20px;
+                height: 20px;
+                icon_color: Theme.text-muted;
+            }
+        }
+
+        Text {
+            text: "No recordings found for \"" + root.search_query + "\"";
+            font-size: 14px;
+            font-weight: 500;
+            color: Theme.text-light;
+            horizontal-alignment: center;
+        }
+
+        Text {
+            text: "Try searching with a different term or date.";
+            font-size: 12px;
+            color: Theme.text-muted;
+            horizontal-alignment: center;
+        }
+
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            width: clear-btn-text.preferred-width + 24px;
+            height: 32px;
+            border-radius: Theme.radius-md;
+            background: clear-btn-touch.has-hover ? Theme.surface-hover : Theme.surface-elevated;
+            border-width: 1px;
+            border-color: Theme.border-strong;
+
+            clear-btn-text := Text {
+                text: "Clear Search";
+                font-size: 12px;
+                font-weight: 500;
+                color: Theme.text;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            clear-btn-touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.clear_search();
+                }
+            }
+        }
+    }
+
+    // Responsive Grid of ClipCards
+    if (root.clips.length > 0): ScrollView {
+        width: 100%;
+        height: 100%;
+
+        grid-container := Rectangle {
+            property <length> pad: 20px;
+            property <length> gap: 14px;
+            property <length> usable-width: Math.max(240px, root.width - pad * 2 - 8px);
+            property <int> columns: Math.max(1, Math.floor((usable-width + gap) / 290px));
+            property <length> card-width: (usable-width - (columns - 1) * gap) / columns;
+            property <length> card-height: card-width * 9 / 16 + 88px;
+            property <int> rows: Math.ceil(root.clips.length / columns);
+
+            width: root.width;
+            height: pad * 2 + rows * card-height + Math.max(0, rows - 1) * gap;
+
+            for clip[idx] in root.clips: ClipCard {
+                x: grid-container.pad + Math.mod(idx, grid-container.columns) * (grid-container.card-width + grid-container.gap);
+                y: grid-container.pad + Math.floor(idx / grid-container.columns) * (grid-container.card-height + grid-container.gap);
+                width: grid-container.card-width;
+                height: grid-container.card-height;
+                clip: clip;
+                is_copied: root.copied_clip_id == clip.id;
+
+                preview(id) => {
+                    root.preview_clip(id);
+                }
+                copy_path(id) => {
+                    root.copy_clip_path(id);
+                }
+                open_external(id) => {
+                    root.open_clip_external(id);
+                }
+                delete_clip(id) => {
+                    root.delete_clip(id);
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,317 @@
+import { Theme } from "theme.slint";
+import { CloseIcon, FolderOpenIcon, ExternalLinkIcon, PlayIcon, PauseIcon } from "icons.slint";
+
+export component PreviewModal inherits Rectangle {
+    in property <bool> is_open: false;
+    in property <string> clip_filename: "";
+    in property <string> clip_path: "";
+    in property <image> frame_image;
+    in property <bool> has_frame: false;
+    in property <bool> is_loading: false;
+    in property <bool> is_playing: false;
+    in property <string> position_text: "00:00 / 00:00";
+    in property <float> progress: 0.0;
+
+    callback close();
+    callback toggle_play_pause();
+    callback reveal_in_folder();
+    callback open_external();
+    callback seek(float);
+
+    public function focus_modal() {
+        modal-focus.focus();
+    }
+
+    visible: root.is_open;
+    background: #000000cc;
+
+    // Backdrop click closes modal
+    TouchArea {
+        clicked => {
+            root.close();
+        }
+    }
+
+    modal-focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.close();
+                return accept;
+            }
+            if (event.text == Key.Space) {
+                root.toggle_play_pause();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    // Centered Modal Dialog
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: Math.min(720px, parent.width - 48px);
+        height: modal-col.preferred-height;
+        border-radius: Theme.radius-xl;
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: Theme.border;
+        drop-shadow-blur: 32px;
+        drop-shadow-color: #000000cc;
+        clip: true;
+
+        // Absorb clicks inside modal so backdrop doesn't close
+        TouchArea { }
+
+        modal-col := VerticalLayout {
+            // Modal Header
+            Rectangle {
+                height: 48px;
+                background: Theme.surface;
+
+                Rectangle {
+                    y: parent.height - 1px;
+                    width: 100%;
+                    height: 1px;
+                    background: Theme.border;
+                }
+
+                HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 12px;
+                    alignment: space-between;
+                    spacing: 12px;
+
+                    Text {
+                        text: root.clip_filename;
+                        font-size: 12px;
+                        font-weight: 600;
+                        color: Theme.text-light;
+                        overflow: elide;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+
+                    HorizontalLayout {
+                        spacing: 4px;
+
+                        // Reveal in folder
+                        Rectangle {
+                            y: (parent.height - self.height) / 2;
+                            width: 30px;
+                            height: 30px;
+                            border-radius: Theme.radius-md;
+                            background: reveal-touch.has-hover ? Theme.surface-elevated : transparent;
+
+                            FolderOpenIcon {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                width: 16px;
+                                height: 16px;
+                                icon_color: reveal-touch.has-hover ? Theme.text-primary : Theme.text-secondary;
+                            }
+
+                            reveal-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.reveal_in_folder();
+                                }
+                            }
+                        }
+
+                        // Open External fallback
+                        Rectangle {
+                            y: (parent.height - self.height) / 2;
+                            width: 30px;
+                            height: 30px;
+                            border-radius: Theme.radius-md;
+                            background: ext-touch.has-hover ? Theme.surface-elevated : transparent;
+
+                            ExternalLinkIcon {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                width: 15px;
+                                height: 15px;
+                                icon_color: ext-touch.has-hover ? Theme.text-primary : Theme.text-secondary;
+                            }
+
+                            ext-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.open_external();
+                                }
+                            }
+                        }
+
+                        // Close button
+                        Rectangle {
+                            y: (parent.height - self.height) / 2;
+                            width: 30px;
+                            height: 30px;
+                            border-radius: Theme.radius-md;
+                            background: close-touch.has-hover ? Theme.surface-elevated : transparent;
+
+                            CloseIcon {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                width: 16px;
+                                height: 16px;
+                                icon_color: close-touch.has-hover ? Theme.text-primary : Theme.text-secondary;
+                            }
+
+                            close-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.close();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Video Frame Viewport (16:9)
+            Rectangle {
+                width: 100%;
+                height: self.width * 9 / 16;
+                background: #000000;
+                clip: true;
+
+                if (root.has_frame): Image {
+                    width: 100%;
+                    height: 100%;
+                    source: root.frame_image;
+                    image-fit: contain;
+                }
+
+                if (!root.has_frame && !root.is_loading): Text {
+                    text: "Unable to load preview";
+                    font-size: 12px;
+                    color: Theme.text-muted;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                // Click video area to toggle play/pause
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.toggle_play_pause();
+                    }
+                }
+
+                // Loading overlay
+                if (root.is_loading): Rectangle {
+                    width: 100%;
+                    height: 100%;
+                    background: #00000066;
+
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 8px;
+
+                        Text {
+                            text: "Loading preview...";
+                            font-size: 12px;
+                            color: Theme.text-light;
+                            horizontal-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            // Playback Controls Bar
+            Rectangle {
+                height: 44px;
+                background: Theme.surface;
+
+                Rectangle {
+                    y: 0px;
+                    width: 100%;
+                    height: 1px;
+                    background: Theme.border;
+                }
+
+                HorizontalLayout {
+                    padding-left: 14px;
+                    padding-right: 14px;
+                    spacing: 12px;
+
+                    // Play/Pause button
+                    Rectangle {
+                        y: (parent.height - self.height) / 2;
+                        width: 28px;
+                        height: 28px;
+                        border-radius: Theme.radius-md;
+                        background: play-touch.has-hover ? Theme.surface-hover : Theme.surface-elevated;
+
+                        if (root.is_playing): PauseIcon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            width: 14px;
+                            height: 14px;
+                            icon_color: Theme.text-primary;
+                        }
+
+                        if (!root.is_playing): PlayIcon {
+                            x: (parent.width - self.width) / 2 + 1px;
+                            y: (parent.height - self.height) / 2;
+                            width: 14px;
+                            height: 14px;
+                            icon_color: Theme.text-primary;
+                        }
+
+                        play-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.toggle_play_pause();
+                            }
+                        }
+                    }
+
+                    // Progress bar
+                    Rectangle {
+                        y: (parent.height - self.height) / 2;
+                        horizontal-stretch: 1;
+                        height: 16px;
+                        background: transparent;
+
+                        Rectangle {
+                            y: (parent.height - self.height) / 2;
+                            width: 100%;
+                            height: 4px;
+                            border-radius: 2px;
+                            background: Theme.surface-elevated;
+
+                            Rectangle {
+                                x: 0px;
+                                y: 0px;
+                                width: Math.clamp(root.progress, 0.0, 1.0) * parent.width;
+                                height: 100%;
+                                border-radius: 2px;
+                                background: Theme.red-bright;
+                            }
+                        }
+
+                        seek-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                if (self.width > 0px) {
+                                    root.seek(Math.clamp(self.mouse-x / self.width, 0.0, 1.0));
+                                }
+                            }
+                        }
+                    }
+
+                    // Time label
+                    Text {
+                        text: root.position_text;
+                        font-size: 11px;
+                        color: Theme.text-secondary;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,448 @@
+import { Theme } from "theme.slint";
+import {
+    VideoIcon,
+    SearchIcon,
+    CloseIcon,
+    TrashIcon,
+    MaximizeIcon,
+    SettingsIcon,
+} from "icons.slint";
+
+export component Header inherits Rectangle {
+    in-out property <string> search_query: "";
+    in property <bool> is_recording: false;
+    in property <int> total_clips_count: 0;
+    in property <string> total_size_text: "0 B";
+    in property <string> region_hotkey: "Super+Shift+R";
+    in property <string> fullscreen_hotkey: "Super+Shift+F";
+
+    callback search_changed(string);
+    callback clear_search();
+    callback clear_vault();
+    callback toggle_record();
+    callback toggle_record_fullscreen();
+    callback open_settings();
+
+    height: 60px;
+    background: Theme.header-bg;
+
+    // Bottom hairline border
+    Rectangle {
+        y: parent.height - 1px;
+        width: 100%;
+        height: 1px;
+        background: Theme.border;
+    }
+
+    HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        spacing: 16px;
+        alignment: space-between;
+
+        // Left: Brand + Vault badge
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+
+            Rectangle {
+                y: (parent.height - self.height) / 2;
+                width: 32px;
+                height: 32px;
+                border-radius: Theme.radius-md;
+                background: @linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+                drop-shadow-blur: 8px;
+                drop-shadow-color: #450a0a;
+
+                VideoIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: 16px;
+                    height: 16px;
+                    icon_color: #ffffff;
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+
+                Text {
+                    text: "Quick Rec";
+                    font-size: 14px;
+                    font-weight: 600;
+                    color: Theme.text-primary;
+                    vertical-alignment: center;
+                }
+
+                Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    width: vault-label.preferred-width + 12px;
+                    height: 20px;
+                    border-radius: Theme.radius-sm;
+                    background: Theme.surface-elevated;
+                    border-width: 1px;
+                    border-color: Theme.border-strong;
+
+                    vault-label := Text {
+                        text: "VAULT";
+                        font-size: 10px;
+                        font-weight: 600;
+                        letter-spacing: 0.5px;
+                        color: Theme.text-secondary;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+
+        // Center: Search input
+        Rectangle {
+            horizontal-stretch: 1;
+            max-width: 320px;
+            height: 32px;
+            y: (parent.height - self.height) / 2;
+            border-radius: Theme.radius-md;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: search-input.has-focus ? Theme.border-strong : Theme.border;
+
+            SearchIcon {
+                x: 10px;
+                y: (parent.height - self.height) / 2;
+                width: 14px;
+                height: 14px;
+                icon_color: Theme.text-muted;
+            }
+
+            // Placeholder text
+            if (root.search_query == ""): Text {
+                x: 32px;
+                width: parent.width - 64px;
+                height: parent.height;
+                text: "Search recordings...";
+                font-size: 12px;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+            }
+
+            search-input := TextInput {
+                x: 32px;
+                y: 0px;
+                width: parent.width - (root.search_query != "" ? 64px : 42px);
+                height: parent.height;
+                text <=> root.search_query;
+                font-size: 12px;
+                color: Theme.text;
+                selection-background-color: Theme.red-bright;
+                selection-foreground-color: #ffffff;
+                vertical-alignment: center;
+                single-line: true;
+
+                edited => {
+                    root.search_changed(self.text);
+                }
+            }
+
+            if (root.search_query != ""): Rectangle {
+                x: parent.width - 26px;
+                y: (parent.height - self.height) / 2;
+                width: 20px;
+                height: 20px;
+                border-radius: Theme.radius-sm;
+                background: clear-search-touch.has-hover ? Theme.surface-hover : Theme.surface-elevated;
+
+                CloseIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: 12px;
+                    height: 12px;
+                    icon_color: clear-search-touch.has-hover ? Theme.text : Theme.text-secondary;
+                }
+
+                clear-search-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.search_query = "";
+                        root.clear_search();
+                    }
+                }
+            }
+        }
+
+        // Right: Clear All, Settings, Record controls
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: end;
+
+            // Clear All button
+            if (root.total_clips_count > 0): Rectangle {
+                y: (parent.height - self.height) / 2;
+                width: clear-all-layout.preferred-width + 20px;
+                height: 32px;
+                border-radius: Theme.radius-md;
+                background: clear-all-touch.has-hover ? #450a0a99 : transparent;
+                border-width: 1px;
+                border-color: clear-all-touch.has-hover ? #ef44444d : Theme.border;
+
+                clear-all-layout := HorizontalLayout {
+                    x: 10px;
+                    spacing: 6px;
+                    height: parent.height;
+
+                    TrashIcon {
+                        y: (parent.height - self.height) / 2;
+                        width: 14px;
+                        height: 14px;
+                        icon_color: clear-all-touch.has-hover ? Theme.red-text : Theme.text-secondary;
+                    }
+
+                    Text {
+                        text: "Clear All";
+                        font-size: 12px;
+                        font-weight: 500;
+                        color: clear-all-touch.has-hover ? Theme.red-text : Theme.text-secondary;
+                        vertical-alignment: center;
+                    }
+
+                    Rectangle {
+                        y: (parent.height - self.height) / 2;
+                        width: size-badge-text.preferred-width + 10px;
+                        height: 18px;
+                        border-radius: Theme.radius-sm;
+                        background: clear-all-touch.has-hover ? Theme.red-soft : Theme.surface-elevated;
+                        border-width: 1px;
+                        border-color: clear-all-touch.has-hover ? Theme.red-border : Theme.border-strong;
+
+                        size-badge-text := Text {
+                            text: root.total_size_text;
+                            font-size: 10px;
+                            color: clear-all-touch.has-hover ? #fca5a5 : Theme.text-secondary;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                clear-all-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.clear_vault();
+                    }
+                }
+            }
+
+            // Settings button
+            Rectangle {
+                y: (parent.height - self.height) / 2;
+                width: 32px;
+                height: 32px;
+                border-radius: Theme.radius-md;
+                background: settings-touch.has-hover ? Theme.surface-elevated : Theme.surface;
+                border-width: 1px;
+                border-color: settings-touch.has-hover ? Theme.border-strong : Theme.border;
+
+                SettingsIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: 15px;
+                    height: 15px;
+                    icon_color: settings-touch.has-hover ? Theme.text-primary : Theme.text-secondary;
+                }
+
+                settings-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.open_settings();
+                    }
+                }
+            }
+
+            // Recording CTA: Stop Recording vs Segmented Record Region / Fullscreen
+            if (root.is_recording): Rectangle {
+                y: (parent.height - self.height) / 2;
+                width: stop-layout.preferred-width + 24px;
+                height: 32px;
+                border-radius: Theme.radius-md;
+                background: stop-touch.has-hover ? Theme.red-hover : Theme.red;
+                border-width: 1px;
+                border-color: Theme.red-bright;
+
+                stop-layout := HorizontalLayout {
+                    x: 12px;
+                    spacing: 8px;
+                    height: parent.height;
+
+                    Rectangle {
+                        y: (parent.height - self.height) / 2;
+                        width: 10px;
+                        height: 10px;
+                        border-radius: 2px;
+                        background: #ffffff;
+                    }
+
+                    Text {
+                        text: "Stop Recording";
+                        font-size: 12px;
+                        font-weight: 500;
+                        color: #ffffff;
+                        vertical-alignment: center;
+                    }
+
+                    Rectangle {
+                        y: (parent.height - self.height) / 2;
+                        width: stop-kbd.preferred-width + 8px;
+                        height: 18px;
+                        border-radius: Theme.radius-sm;
+                        background: #00000066;
+
+                        stop-kbd := Text {
+                            text: root.region_hotkey;
+                            font-size: 10px;
+                            color: Theme.text;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                stop-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.toggle_record();
+                    }
+                }
+            }
+
+            if (!root.is_recording): Rectangle {
+                y: (parent.height - self.height) / 2;
+                width: seg-layout.preferred-width + 4px;
+                height: 32px;
+                border-radius: Theme.radius-md;
+                background: Theme.surface-elevated;
+                border-width: 1px;
+                border-color: Theme.border-strong;
+
+                seg-layout := HorizontalLayout {
+                    x: 2px;
+                    y: 2px;
+                    height: 28px;
+                    spacing: 2px;
+
+                    // Record Region button
+                    Rectangle {
+                        width: region-btn-layout.preferred-width + 16px;
+                        height: parent.height;
+                        border-radius: 6px;
+                        background: region-touch.has-hover ? Theme.surface-hover : transparent;
+
+                        region-btn-layout := HorizontalLayout {
+                            x: 8px;
+                            spacing: 6px;
+                            height: parent.height;
+
+                            Rectangle {
+                                y: (parent.height - self.height) / 2;
+                                width: 8px;
+                                height: 8px;
+                                border-radius: 4px;
+                                background: Theme.red-bright;
+                            }
+
+                            Text {
+                                text: "Record Region";
+                                font-size: 12px;
+                                font-weight: 500;
+                                color: region-touch.has-hover ? Theme.text-primary : Theme.text;
+                                vertical-alignment: center;
+                            }
+
+                            Rectangle {
+                                y: (parent.height - self.height) / 2;
+                                width: region-kbd.preferred-width + 8px;
+                                height: 18px;
+                                border-radius: Theme.radius-sm;
+                                background: #00000066;
+
+                                region-kbd := Text {
+                                    text: root.region_hotkey;
+                                    font-size: 10px;
+                                    color: Theme.text-light;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+
+                        region-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.toggle_record();
+                            }
+                        }
+                    }
+
+                    // Divider
+                    Rectangle {
+                        y: 4px;
+                        width: 1px;
+                        height: parent.height - 8px;
+                        background: Theme.border-strong;
+                    }
+
+                    // Fullscreen button
+                    Rectangle {
+                        width: full-btn-layout.preferred-width + 16px;
+                        height: parent.height;
+                        border-radius: 6px;
+                        background: full-touch.has-hover ? Theme.surface-hover : transparent;
+
+                        full-btn-layout := HorizontalLayout {
+                            x: 8px;
+                            spacing: 6px;
+                            height: parent.height;
+
+                            MaximizeIcon {
+                                y: (parent.height - self.height) / 2;
+                                width: 12px;
+                                height: 12px;
+                                icon_color: Theme.text-secondary;
+                            }
+
+                            Text {
+                                text: "Fullscreen";
+                                font-size: 12px;
+                                font-weight: 500;
+                                color: full-touch.has-hover ? Theme.text-primary : Theme.text;
+                                vertical-alignment: center;
+                            }
+
+                            Rectangle {
+                                y: (parent.height - self.height) / 2;
+                                width: full-kbd.preferred-width + 8px;
+                                height: 18px;
+                                border-radius: Theme.radius-sm;
+                                background: #00000066;
+
+                                full-kbd := Text {
+                                    text: root.fullscreen_hotkey;
+                                    font-size: 10px;
+                                    color: Theme.text-light;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+
+                        full-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.toggle_record_fullscreen();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
