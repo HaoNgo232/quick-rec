@@ -1,0 +1,134 @@
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "windows")]
+mod windows;
+
+#[cfg(target_os = "linux")]
+use linux as imp;
+#[cfg(target_os = "windows")]
+use windows as imp;
+
+use anyhow::Result;
+use std::path::Path;
+use std::process::Child;
+
+/// Commands sent from a secondary invocation to the running single-instance daemon.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SingleInstanceCommand {
+    Show,
+    Toggle,
+    ToggleFullscreen,
+}
+
+impl SingleInstanceCommand {
+    pub fn as_wire_str(self) -> &'static str {
+        match self {
+            Self::Show => "show\n",
+            Self::Toggle => "toggle\n",
+            Self::ToggleFullscreen => "toggle-fullscreen\n",
+        }
+    }
+
+    pub fn from_wire_str(s: &str) -> Option<Self> {
+        let trimmed = s.trim();
+        if trimmed.starts_with("toggle-fullscreen") {
+            Some(Self::ToggleFullscreen)
+        } else if trimmed.starts_with("toggle") {
+            Some(Self::Toggle)
+        } else if trimmed.starts_with("show") {
+            Some(Self::Show)
+        } else {
+            None
+        }
+    }
+}
+
+/// Handle to an active recording border overlay. Dropping it closes the overlay.
+pub struct BorderOverlayHandle {
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    _inner: imp::BorderOverlayInner,
+}
+
+impl BorderOverlayHandle {
+    pub fn close(self) {
+        drop(self);
+    }
+}
+
+/// Attempts to forward a command to an already-running instance.
+/// Returns `true` if an existing instance accepted the command.
+pub fn try_send_single_instance_command(cmd: SingleInstanceCommand) -> bool {
+    imp::try_send_single_instance_command(cmd)
+}
+
+/// Starts the single-instance IPC listener on a background thread.
+pub fn start_single_instance_listener<F>(on_command: F) -> Result<()>
+where
+    F: Fn(SingleInstanceCommand) + Send + 'static,
+{
+    imp::start_single_instance_listener(on_command)
+}
+
+/// Copies a file path to the system clipboard.
+pub fn copy_path_to_clipboard(path: &str) -> Result<()> {
+    imp::copy_path_to_clipboard(path)
+}
+
+/// Plays the recording-start audio chime.
+pub fn play_sound_start() {
+    imp::play_sound_start();
+}
+
+/// Plays the recording-stop audio chime.
+pub fn play_sound_stop() {
+    imp::play_sound_stop();
+}
+
+/// Opens a file with the OS default application.
+pub fn open_file(path: &str) -> Result<()> {
+    imp::open_file(path)
+}
+
+/// Reveals a file in the OS file manager.
+pub fn reveal_file_in_folder(path: &str) -> Result<()> {
+    imp::reveal_file_in_folder(path)
+}
+
+/// Prompts the user to select a screen region using the native OS tool (if applicable).
+/// On Windows, region selection is handled by the Slint overlay window.
+pub fn pick_region() -> Result<Option<(i32, i32, u32, u32)>> {
+    imp::pick_region()
+}
+
+/// Returns the primary display dimensions `(width, height)`.
+pub fn primary_screen_size() -> (u32, u32) {
+    imp::primary_screen_size()
+}
+
+/// Spawns `ffmpeg` to capture the given screen region into `output_file`.
+pub fn spawn_ffmpeg_capture(
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+    output_file: &Path,
+) -> Result<Child> {
+    imp::spawn_ffmpeg_capture(x, y, width, height, output_file)
+}
+
+/// Gracefully stops `ffmpeg` so the MP4 `moov` atom is finalized properly.
+pub fn stop_ffmpeg_gracefully(child: &mut Child) -> Result<()> {
+    imp::stop_ffmpeg_gracefully(child)
+}
+
+/// Spawns a click-through recording border overlay excluded from capture.
+pub fn spawn_recording_border(
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+    ffmpeg_pid: u32,
+) -> Option<BorderOverlayHandle> {
+    imp::spawn_recording_border(x, y, width, height, ffmpeg_pid)
+        .map(|_inner| BorderOverlayHandle { _inner })
+}
