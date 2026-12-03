@@ -148,7 +148,7 @@ export component VaultGrid inherits Rectangle {
                 y: grid-container.pad + Math.floor(idx / grid-container.columns) * (grid-container.card-height + grid-container.gap);
                 width: grid-container.card-width;
                 height: grid-container.card-height;
-                clip: clip;
+                item: clip;
                 is_copied: root.copied_clip_id == clip.id;
 
                 preview(id) => {

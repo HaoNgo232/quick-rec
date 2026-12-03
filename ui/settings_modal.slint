@@ -8,6 +8,16 @@ export component SettingsModal inherits Rectangle {
     in property <bool> fallback_active: false;
     in property <string> fallback_message: "";
 
+    property <string> draft_region_hotkey: root.region_hotkey;
+    property <string> draft_fullscreen_hotkey: root.fullscreen_hotkey;
+
+    changed is_open => {
+        if (self.is_open) {
+            root.draft_region_hotkey = root.region_hotkey;
+            root.draft_fullscreen_hotkey = root.fullscreen_hotkey;
+        }
+    }
+
     callback save(string, string);
     callback reset_defaults();
     callback cancel();
@@ -134,7 +144,7 @@ export component SettingsModal inherits Rectangle {
                             x: 10px;
                             width: parent.width - 20px;
                             height: parent.height;
-                            text <=> root.region_hotkey;
+                            text <=> root.draft_region_hotkey;
                             font-size: 12px;
                             color: Theme.text;
                             selection-background-color: Theme.red-bright;
@@ -166,7 +176,7 @@ export component SettingsModal inherits Rectangle {
                             x: 10px;
                             width: parent.width - 20px;
                             height: parent.height;
-                            text <=> root.fullscreen_hotkey;
+                            text <=> root.draft_fullscreen_hotkey;
                             font-size: 12px;
                             color: Theme.text;
                             selection-background-color: Theme.red-bright;
@@ -300,7 +310,7 @@ export component SettingsModal inherits Rectangle {
                             save-touch := TouchArea {
                                 mouse-cursor: pointer;
                                 clicked => {
-                                    root.save(root.region_hotkey, root.fullscreen_hotkey);
+                                    root.save(root.draft_region_hotkey, root.draft_fullscreen_hotkey);
                                 }
                             }
                         }

@@ -1,5 +1,5 @@
 import { Theme } from "theme.slint";
-import { ClipItem, AppState } from "types.slint";
+import { ClipItem } from "types.slint";
 import { Header } from "header.slint";
 import { VaultGrid } from "vault_grid.slint";
 import { PreviewModal } from "preview_modal.slint";
@@ -7,7 +7,7 @@ import { SettingsModal } from "settings_modal.slint";
 import { Toast } from "toast.slint";
 import { RegionOverlayWindow } from "region_overlay.slint";
 
-export { ClipItem, AppState, RegionOverlayWindow }
+export { ClipItem, RegionOverlayWindow }
 
 export component AppWindow inherits Window {
     title: "Quick Rec";
@@ -29,6 +29,11 @@ export component AppWindow inherits Window {
 
     // Preview Modal State
     in property <bool> preview_open: false;
+    changed preview_open => {
+        if (self.preview_open) {
+            preview-modal.focus_modal();
+        }
+    }
     in property <string> preview_filename: "";
     in property <string> preview_path: "";
     in property <image> preview_frame;
@@ -40,6 +45,11 @@ export component AppWindow inherits Window {
 
     // Settings Modal State
     in property <bool> settings_open: false;
+    changed settings_open => {
+        if (self.settings_open) {
+            settings-modal.focus_modal();
+        }
+    }
     in-out property <string> settings_region_hotkey: "Super+Shift+R";
     in-out property <string> settings_fullscreen_hotkey: "Super+Shift+F";
     in property <bool> fallback_hotkey_active: false;
@@ -133,7 +143,7 @@ export component AppWindow inherits Window {
     }
 
     // Preview Modal Overlay
-    PreviewModal {
+    preview-modal := PreviewModal {
         width: 100%;
         height: 100%;
         is_open: root.preview_open;
@@ -164,7 +174,7 @@ export component AppWindow inherits Window {
     }
 
     // Settings Modal Overlay
-    SettingsModal {
+    settings-modal := SettingsModal {
         width: 100%;
         height: 100%;
         is_open: root.settings_open;

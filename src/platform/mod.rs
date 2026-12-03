@@ -30,15 +30,11 @@ impl SingleInstanceCommand {
     }
 
     pub fn from_wire_str(s: &str) -> Option<Self> {
-        let trimmed = s.trim();
-        if trimmed.starts_with("toggle-fullscreen") {
-            Some(Self::ToggleFullscreen)
-        } else if trimmed.starts_with("toggle") {
-            Some(Self::Toggle)
-        } else if trimmed.starts_with("show") {
-            Some(Self::Show)
-        } else {
-            None
+        match s.trim() {
+            "toggle-fullscreen" => Some(Self::ToggleFullscreen),
+            "toggle" => Some(Self::Toggle),
+            "show" => Some(Self::Show),
+            _ => None,
         }
     }
 }

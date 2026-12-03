@@ -11,7 +11,7 @@ import {
 } from "icons.slint";
 
 export component ClipCard inherits Rectangle {
-    in property <ClipItem> clip;
+    in property <ClipItem> item;
     in property <bool> is_copied: false;
 
     callback preview(int);
@@ -21,8 +21,8 @@ export component ClipCard inherits Rectangle {
 
     border-radius: Theme.radius-lg;
     background: card-hover.has-hover || thumb-touch.has-hover ? Theme.surface : Theme.surface-soft;
-    border-width: clip.is_new ? 2px : 1px;
-    border-color: clip.is_new ? Theme.red-bright : (card-hover.has-hover || thumb-touch.has-hover ? Theme.border-strong : Theme.border);
+    border-width: item.is_new ? 2px : 1px;
+    border-color: item.is_new ? Theme.red-bright : (card-hover.has-hover || thumb-touch.has-hover ? Theme.border-strong : Theme.border);
     clip: true;
 
     card-hover := TouchArea {
@@ -37,14 +37,14 @@ export component ClipCard inherits Rectangle {
             background: Theme.bg;
             clip: true;
 
-            if (clip.has_thumbnail): Image {
+            if (item.has_thumbnail): Image {
                 width: 100%;
                 height: 100%;
-                source: clip.thumbnail;
+                source: item.thumbnail;
                 image-fit: cover;
             }
 
-            if (!clip.has_thumbnail): VerticalLayout {
+            if (!item.has_thumbnail): VerticalLayout {
                 alignment: center;
                 spacing: 4px;
 
@@ -116,7 +116,7 @@ export component ClipCard inherits Rectangle {
                     }
 
                     Text {
-                        text: clip.duration_text;
+                        text: item.duration_text;
                         font-size: 11px;
                         color: Theme.text-light;
                         vertical-alignment: center;
@@ -127,7 +127,7 @@ export component ClipCard inherits Rectangle {
             thumb-touch := TouchArea {
                 mouse-cursor: pointer;
                 clicked => {
-                    root.preview(clip.id);
+                    root.preview(item.id);
                 }
             }
         }
@@ -142,19 +142,19 @@ export component ClipCard inherits Rectangle {
                 alignment: space-between;
 
                 Text {
-                    text: clip.resolution_text;
+                    text: item.resolution_text;
                     font-size: 11px;
                     color: Theme.text-secondary;
                 }
 
                 Text {
-                    text: clip.size_text;
+                    text: item.size_text;
                     font-size: 11px;
                     color: Theme.text-secondary;
                 }
 
                 Text {
-                    text: clip.created_at_text;
+                    text: item.created_at_text;
                     font-size: 11px;
                     color: Theme.text-secondary;
                 }
@@ -211,7 +211,7 @@ export component ClipCard inherits Rectangle {
                     copy-touch := TouchArea {
                         mouse-cursor: pointer;
                         clicked => {
-                            root.copy_path(clip.id);
+                            root.copy_path(item.id);
                         }
                     }
                 }
@@ -236,7 +236,7 @@ export component ClipCard inherits Rectangle {
                     open-touch := TouchArea {
                         mouse-cursor: pointer;
                         clicked => {
-                            root.open_external(clip.id);
+                            root.open_external(item.id);
                         }
                     }
                 }
@@ -261,7 +261,7 @@ export component ClipCard inherits Rectangle {
                     del-touch := TouchArea {
                         mouse-cursor: pointer;
                         clicked => {
-                            root.delete_clip(clip.id);
+                            root.delete_clip(item.id);
                         }
                     }
                 }

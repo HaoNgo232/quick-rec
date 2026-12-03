@@ -1,0 +1,186 @@
+slint::include_modules!();
+
+use slint::platform::{Key, PointerEventButton, WindowEvent};
+use slint::{ComponentHandle, LogicalPosition, LogicalSize};
+use std::cell::Cell;
+use std::rc::Rc;
+
+struct HeadlessPlatform;
+
+impl slint::platform::Platform for HeadlessPlatform {
+    fn create_window_adapter(
+        &self,
+    ) -> Result<Rc<dyn slint::platform::WindowAdapter>, slint::PlatformError> {
+        Ok(slint::platform::software_renderer::MinimalSoftwareWindow::new(
+            slint::platform::software_renderer::RepaintBufferType::ReusedBuffer,
+        ))
+    }
+}
+
+fn init_headless() {
+    let _ = slint::platform::set_platform(Box::new(HeadlessPlatform));
+}
+
+#[test]
+fn test_clip_card_compiles_without_property_collision() {
+    init_headless();
+    let app = AppWindow::new().expect("AppWindow::new() failed");
+    assert_eq!(app.get_total_clips_count(), 0);
+}
+
+#[test]
+fn test_app_state_global_drift() {
+    let types = std::fs::read_to_string("ui/types.slint").expect("Failed to read ui/types.slint");
+    assert!(
+        !types.contains("export global AppState"),
+        "Unused AppState global should be removed from ui/types.slint"
+    );
+}
+
+#[test]
+fn test_modal_escape_key_without_focus() {
+    init_headless();
+    let app = AppWindow::new().expect("AppWindow::new() failed");
+    app.window()
+        .set_size(LogicalSize::new(980.0, 680.0));
+
+    let preview_closed = Rc::new(Cell::new(false));
+    let preview_closed_clone = preview_closed.clone();
+    app.on_close_preview(move || {
+        preview_closed_clone.set(true);
+    });
+
+    app.set_preview_open(true);
+    app.window()
+        .dispatch_event(WindowEvent::KeyPressed { text: Key::Escape.into() });
+    app.window()
+        .dispatch_event(WindowEvent::KeyReleased { text: Key::Escape.into() });
+
+    // focus_modal() is called when preview_open becomes true, so Escape reaches PreviewModal's FocusScope
+    assert!(
+        preview_closed.get(),
+        "Expected Escape to close PreviewModal when focus_modal() is called"
+    );
+
+    let settings_canceled = Rc::new(Cell::new(false));
+    let settings_canceled_clone = settings_canceled.clone();
+    app.on_cancel_settings(move || {
+        settings_canceled_clone.set(true);
+    });
+
+    app.set_preview_open(false);
+    app.set_settings_open(true);
+    app.window()
+        .dispatch_event(WindowEvent::KeyPressed { text: Key::Escape.into() });
+    app.window()
+        .dispatch_event(WindowEvent::KeyReleased { text: Key::Escape.into() });
+
+    assert!(
+        settings_canceled.get(),
+        "Expected Escape to cancel SettingsModal when focus_modal() is called"
+    );
+}
+
+#[test]
+fn test_region_overlay_dpi_scaling_reports_logical_pixels() {
+    init_headless();
+    let overlay = RegionOverlayWindow::new().expect("RegionOverlayWindow::new() failed");
+    overlay.window().set_size(LogicalSize::new(1920.0, 1080.0));
+    overlay
+        .window()
+        .dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: 2.0 });
+
+    let selected = Rc::new(Cell::new(None::<(i32, i32, i32, i32)>));
+    let selected_clone = selected.clone();
+    overlay.on_region_selected(move |x, y, w, h| {
+        selected_clone.set(Some((x, y, w, h)));
+    });
+
+    overlay.window().dispatch_event(WindowEvent::PointerPressed {
+        position: LogicalPosition::new(50.0, 50.0),
+        button: PointerEventButton::Left,
+    });
+    overlay.window().dispatch_event(WindowEvent::PointerMoved {
+        position: LogicalPosition::new(150.0, 150.0),
+    });
+    overlay.window().dispatch_event(WindowEvent::PointerReleased {
+        position: LogicalPosition::new(150.0, 150.0),
+        button: PointerEventButton::Left,
+    });
+
+    // At 2.0x DPI, logical (50, 50, 100, 100) should be physical (100, 100, 200, 200).
+    assert_eq!(selected.get(), Some((100, 100, 200, 200)));
+}
+
+#[test]
+fn test_preview_modal_progress_bar_drag_scrub() {
+    init_headless();
+    let app = AppWindow::new().expect("AppWindow::new() failed");
+    app.window().set_size(LogicalSize::new(980.0, 680.0));
+    app.set_preview_open(true);
+
+    let seek_calls = Rc::new(Cell::new(0usize));
+    let seek_calls_clone = seek_calls.clone();
+    app.on_seek_preview(move |_| {
+        seek_calls_clone.set(seek_calls_clone.get() + 1);
+    });
+
+    // Progress bar is near the bottom of the preview modal (~y=560)
+    app.window().dispatch_event(WindowEvent::PointerPressed {
+        position: LogicalPosition::new(300.0, 560.0),
+        button: PointerEventButton::Left,
+    });
+    app.window().dispatch_event(WindowEvent::PointerMoved {
+        position: LogicalPosition::new(450.0, 560.0),
+    });
+
+    // Dragging without releasing triggers seek_preview via moved while pressed
+    assert!(
+        seek_calls.get() > 0,
+        "Expected seek_preview to be called during drag scrub"
+    );
+}
+
+#[test]
+fn test_settings_modal_two_way_binding_without_rollback() {
+    let content = std::fs::read_to_string("ui/settings_modal.slint")
+        .expect("Failed to read ui/settings_modal.slint");
+    assert!(
+        content.contains("text <=> root.draft_region_hotkey;"),
+        "Expected local draft_region_hotkey binding"
+    );
+    assert!(
+        content.contains("text <=> root.draft_fullscreen_hotkey;"),
+        "Expected local draft_fullscreen_hotkey binding"
+    );
+}
+
+#[test]
+fn test_header_buttons_missing_accessible_label() {
+    let content =
+        std::fs::read_to_string("ui/header.slint").expect("Failed to read ui/header.slint");
+    assert!(
+        content.contains("accessible-label: \"Settings\""),
+        "Expected settings-touch to have accessible-label"
+    );
+    assert!(
+        content.contains("accessible-label: \"Clear search\""),
+        "Expected clear-search button to have accessible-label"
+    );
+}
+
+#[test]
+fn test_theme_hardcoded_red_accents() {
+    let header =
+        std::fs::read_to_string("ui/header.slint").expect("Failed to read ui/header.slint");
+    assert!(
+        !header.contains("#ef4444") && !header.contains("#b91c1c") && !header.contains("#450a0a"),
+        "Expected no hardcoded red accent hex values in ui/header.slint"
+    );
+    assert!(
+        header.contains("Theme.red-bright")
+            && header.contains("Theme.red-hover")
+            && header.contains("Theme.red-soft"),
+        "Expected Theme red accent tokens in ui/header.slint"
+    );
+}

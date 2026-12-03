@@ -2,7 +2,8 @@ use crossbeam_channel::{unbounded, Receiver, Sender};
 use slint::{Rgba8Pixel, SharedPixelBuffer};
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStdout, Command, Stdio};
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -46,6 +47,7 @@ pub fn compute_preview_size(src_width: u32, src_height: u32) -> (u32, u32) {
 /// Dropping the player terminates any active `ffmpeg` child process and joins its worker thread.
 pub struct PreviewPlayer {
     cmd_tx: Sender<PreviewCommand>,
+    child: Arc<Mutex<Option<Child>>>,
     worker: Option<JoinHandle<()>>,
 }
 
@@ -55,21 +57,25 @@ impl PreviewPlayer {
         src_width: u32,
         src_height: u32,
         on_frame: F,
-    ) -> Self
+    ) -> anyhow::Result<Self>
     where
         F: Fn(SharedPixelBuffer<Rgba8Pixel>, f64) + Send + 'static,
     {
         let (width, height) = compute_preview_size(src_width, src_height);
         let (cmd_tx, cmd_rx) = unbounded::<PreviewCommand>();
+        let initial_child = spawn_decoder(&file_path, 0.0, width, height)?;
+        let child = Arc::new(Mutex::new(Some(initial_child)));
+        let child_worker = child.clone();
 
         let worker = std::thread::spawn(move || {
-            run_preview_loop(&file_path, width, height, cmd_rx, on_frame);
+            run_preview_loop(&file_path, width, height, cmd_rx, child_worker, on_frame);
         });
 
-        Self {
+        Ok(Self {
             cmd_tx,
+            child,
             worker: Some(worker),
-        }
+        })
     }
 
     pub fn play(&self) {
@@ -96,13 +102,22 @@ impl PreviewPlayer {
 impl Drop for PreviewPlayer {
     fn drop(&mut self) {
         let _ = self.cmd_tx.send(PreviewCommand::Stop);
+        {
+            let mut guard = self.child.lock().unwrap();
+            cleanup_child(&mut guard);
+        }
         if let Some(handle) = self.worker.take() {
             let _ = handle.join();
         }
     }
 }
 
-fn spawn_decoder(file_path: &Path, start_secs: f64, width: u32, height: u32) -> Option<Child> {
+fn spawn_decoder(
+    file_path: &Path,
+    start_secs: f64,
+    width: u32,
+    height: u32,
+) -> anyhow::Result<Child> {
     let mut cmd = Command::new("ffmpeg");
     cmd.arg("-ss")
         .arg(format!("{:.3}", start_secs.max(0.0)))
@@ -124,7 +139,7 @@ fn spawn_decoder(file_path: &Path, start_secs: f64, width: u32, height: u32) -> 
     #[cfg(target_os = "windows")]
     cmd.creation_flags(CREATE_NO_WINDOW);
 
-    cmd.spawn().ok()
+    cmd.spawn().map_err(Into::into)
 }
 
 fn cleanup_child(child_opt: &mut Option<Child>) {
@@ -139,6 +154,7 @@ fn run_preview_loop<F>(
     width: u32,
     height: u32,
     cmd_rx: Receiver<PreviewCommand>,
+    child_slot: Arc<Mutex<Option<Child>>>,
     on_frame: F,
 ) where
     F: Fn(SharedPixelBuffer<Rgba8Pixel>, f64) + Send + 'static,
@@ -149,15 +165,31 @@ fn run_preview_loop<F>(
 
     let mut is_playing = true;
     let mut pos_secs = 0.0_f64;
-    let mut child: Option<Child> = spawn_decoder(file_path, pos_secs, width, height);
+    let mut stdout_opt: Option<ChildStdout> = child_slot
+        .lock()
+        .unwrap()
+        .as_mut()
+        .and_then(|c| c.stdout.take());
+
+    let spawn_into_slot = |start_secs: f64, slot: &Arc<Mutex<Option<Child>>>| -> Option<ChildStdout> {
+        let mut guard = slot.lock().unwrap();
+        cleanup_child(&mut guard);
+        if let Ok(mut c) = spawn_decoder(file_path, start_secs, width, height) {
+            let out = c.stdout.take();
+            *guard = Some(c);
+            out
+        } else {
+            None
+        }
+    };
 
     loop {
         // Drain any pending control commands first
         while let Ok(cmd) = cmd_rx.try_recv() {
             match cmd {
                 PreviewCommand::Play => {
-                    if child.is_none() {
-                        child = spawn_decoder(file_path, pos_secs, width, height);
+                    if stdout_opt.is_none() {
+                        stdout_opt = spawn_into_slot(pos_secs, &child_slot);
                     }
                     is_playing = true;
                 }
@@ -166,17 +198,16 @@ fn run_preview_loop<F>(
                 }
                 PreviewCommand::TogglePlayPause => {
                     is_playing = !is_playing;
-                    if is_playing && child.is_none() {
-                        child = spawn_decoder(file_path, pos_secs, width, height);
+                    if is_playing && stdout_opt.is_none() {
+                        stdout_opt = spawn_into_slot(pos_secs, &child_slot);
                     }
                 }
                 PreviewCommand::Seek(target) => {
                     pos_secs = target.max(0.0);
-                    cleanup_child(&mut child);
-                    child = spawn_decoder(file_path, pos_secs, width, height);
+                    stdout_opt = spawn_into_slot(pos_secs, &child_slot);
                 }
                 PreviewCommand::Stop => {
-                    cleanup_child(&mut child);
+                    cleanup_child(&mut child_slot.lock().unwrap());
                     return;
                 }
             }
@@ -185,24 +216,23 @@ fn run_preview_loop<F>(
         if !is_playing {
             match cmd_rx.recv_timeout(Duration::from_millis(50)) {
                 Ok(PreviewCommand::Play) => {
-                    if child.is_none() {
-                        child = spawn_decoder(file_path, pos_secs, width, height);
+                    if stdout_opt.is_none() {
+                        stdout_opt = spawn_into_slot(pos_secs, &child_slot);
                     }
                     is_playing = true;
                 }
                 Ok(PreviewCommand::TogglePlayPause) => {
-                    if child.is_none() {
-                        child = spawn_decoder(file_path, pos_secs, width, height);
+                    if stdout_opt.is_none() {
+                        stdout_opt = spawn_into_slot(pos_secs, &child_slot);
                     }
                     is_playing = true;
                 }
                 Ok(PreviewCommand::Seek(target)) => {
                     pos_secs = target.max(0.0);
-                    cleanup_child(&mut child);
-                    child = spawn_decoder(file_path, pos_secs, width, height);
+                    stdout_opt = spawn_into_slot(pos_secs, &child_slot);
                 }
                 Ok(PreviewCommand::Stop) => {
-                    cleanup_child(&mut child);
+                    cleanup_child(&mut child_slot.lock().unwrap());
                     return;
                 }
                 Ok(PreviewCommand::Pause) | Err(_) => {}
@@ -211,12 +241,8 @@ fn run_preview_loop<F>(
         }
 
         let tick_start = Instant::now();
-        let read_ok = if let Some(ref mut c) = child {
-            if let Some(ref mut stdout) = c.stdout {
-                stdout.read_exact(&mut raw_buf).is_ok()
-            } else {
-                false
-            }
+        let read_ok = if let Some(ref mut stdout) = stdout_opt {
+            stdout.read_exact(&mut raw_buf).is_ok()
         } else {
             false
         };
@@ -233,7 +259,8 @@ fn run_preview_loop<F>(
             }
         } else {
             // Reached EOF or decoder exited; clean up and pause at end
-            cleanup_child(&mut child);
+            stdout_opt = None;
+            cleanup_child(&mut child_slot.lock().unwrap());
             is_playing = false;
             pos_secs = 0.0;
         }
@@ -254,16 +281,17 @@ mod tests {
 
     #[test]
     fn test_preview_player_stop_and_drop_clean() {
-        let player = PreviewPlayer::start(
+        if let Ok(player) = PreviewPlayer::start(
             PathBuf::from("nonexistent_preview_test.mp4"),
             640,
             360,
             |_buf, _pos| {},
-        );
-        player.pause();
-        player.seek(1.5);
-        player.play();
-        player.stop();
-        drop(player);
+        ) {
+            player.pause();
+            player.seek(1.5);
+            player.play();
+            player.stop();
+            drop(player);
+        }
     }
 }

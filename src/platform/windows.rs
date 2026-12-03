@@ -7,7 +7,7 @@ use std::os::windows::ffi::OsStrExt;
 use std::os::windows::process::CommandExt;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -58,11 +58,13 @@ fn pipe_name() -> String {
 
 pub struct BorderOverlayInner {
     hwnd: Arc<AtomicIsize>,
+    closed: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
 }
 
 impl Drop for BorderOverlayInner {
     fn drop(&mut self) {
+        self.closed.store(true, Ordering::SeqCst);
         let raw = self.hwnd.load(Ordering::SeqCst);
         if raw != 0 {
             unsafe {
@@ -364,8 +366,13 @@ pub fn spawn_recording_border(
 ) -> Option<BorderOverlayInner> {
     let hwnd_ref = Arc::new(AtomicIsize::new(0));
     let hwnd_thread = hwnd_ref.clone();
+    let closed_ref = Arc::new(AtomicBool::new(false));
+    let closed_thread = closed_ref.clone();
 
     let thread = std::thread::spawn(move || unsafe {
+        if closed_thread.load(Ordering::SeqCst) {
+            return;
+        }
         let hinstance = GetModuleHandleW(std::ptr::null());
         let class_name = to_wide_null("QuickRecBorderOverlay");
 
@@ -415,6 +422,12 @@ pub fn spawn_recording_border(
 
         hwnd_thread.store(hwnd as isize, Ordering::SeqCst);
 
+        if closed_thread.load(Ordering::SeqCst) {
+            DestroyWindow(hwnd);
+            hwnd_thread.store(0, Ordering::SeqCst);
+            return;
+        }
+
         let mut msg: MSG = std::mem::zeroed();
         while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
             TranslateMessage(&msg);
@@ -426,6 +439,7 @@ pub fn spawn_recording_border(
 
     Some(BorderOverlayInner {
         hwnd: hwnd_ref,
+        closed: closed_ref,
         thread: Some(thread),
     })
 }

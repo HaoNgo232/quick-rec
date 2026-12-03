@@ -156,9 +156,17 @@ impl Vault {
             if let Ok((video_p, thumb_p)) = stmt.query_row(params![id], |row| {
                 Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?))
             }) {
-                let _ = std::fs::remove_file(Path::new(&video_p));
+                if let Err(e) = std::fs::remove_file(Path::new(&video_p)) {
+                    if e.kind() != std::io::ErrorKind::NotFound {
+                        return Err(e.into());
+                    }
+                }
                 if let Some(t) = thumb_p {
-                    let _ = std::fs::remove_file(Path::new(&t));
+                    if let Err(e) = std::fs::remove_file(Path::new(&t)) {
+                        if e.kind() != std::io::ErrorKind::NotFound {
+                            return Err(e.into());
+                        }
+                    }
                 }
             }
         }
@@ -184,9 +192,17 @@ impl Vault {
 
             for r in rows.flatten() {
                 let (video_p, thumb_p, size) = r;
-                let _ = std::fs::remove_file(Path::new(&video_p));
+                if let Err(e) = std::fs::remove_file(Path::new(&video_p)) {
+                    if e.kind() != std::io::ErrorKind::NotFound {
+                        return Err(e.into());
+                    }
+                }
                 if let Some(t) = thumb_p {
-                    let _ = std::fs::remove_file(Path::new(&t));
+                    if let Err(e) = std::fs::remove_file(Path::new(&t)) {
+                        if e.kind() != std::io::ErrorKind::NotFound {
+                            return Err(e.into());
+                        }
+                    }
                 }
                 freed_bytes += size;
             }

@@ -300,6 +300,11 @@ export component PreviewModal inherits Rectangle {
                                     root.seek(Math.clamp(self.mouse-x / self.width, 0.0, 1.0));
                                 }
                             }
+                            moved => {
+                                if (self.pressed && self.width > 0px) {
+                                    root.seek(Math.clamp(self.mouse-x / self.width, 0.0, 1.0));
+                                }
+                            }
                         }
                     }
 

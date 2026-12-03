@@ -50,9 +50,9 @@ export component Header inherits Rectangle {
                 width: 32px;
                 height: 32px;
                 border-radius: Theme.radius-md;
-                background: @linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+                background: @linear-gradient(135deg, Theme.red-bright 0%, Theme.red-hover 100%);
                 drop-shadow-blur: 8px;
-                drop-shadow-color: #450a0a;
+                drop-shadow-color: Theme.red-soft;
 
                 VideoIcon {
                     x: (parent.width - self.width) / 2;
@@ -161,6 +161,8 @@ export component Header inherits Rectangle {
                 }
 
                 clear-search-touch := TouchArea {
+                    accessible-role: button;
+                    accessible-label: "Clear search";
                     mouse-cursor: pointer;
                     clicked => {
                         root.search_query = "";
@@ -181,9 +183,9 @@ export component Header inherits Rectangle {
                 width: clear-all-layout.preferred-width + 20px;
                 height: 32px;
                 border-radius: Theme.radius-md;
-                background: clear-all-touch.has-hover ? #450a0a99 : transparent;
+                background: clear-all-touch.has-hover ? Theme.red-soft.transparentize(0.4) : transparent;
                 border-width: 1px;
-                border-color: clear-all-touch.has-hover ? #ef44444d : Theme.border;
+                border-color: clear-all-touch.has-hover ? Theme.red-bright.transparentize(0.7) : Theme.border;
 
                 clear-all-layout := HorizontalLayout {
                     x: 10px;
@@ -251,6 +253,8 @@ export component Header inherits Rectangle {
                 }
 
                 settings-touch := TouchArea {
+                    accessible-role: button;
+                    accessible-label: "Settings";
                     mouse-cursor: pointer;
                     clicked => {
                         root.open_settings();
