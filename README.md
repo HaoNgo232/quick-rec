@@ -53,6 +53,16 @@ quick-rec
 
 ---
 
+## Quick Install (Windows)
+
+```powershell
+irm https://raw.githubusercontent.com/HaoNgo232/quick-rec/main/install.ps1 | iex
+```
+
+Requires `ffmpeg` in `PATH` (`winget install Gyan.FFmpeg`).
+
+---
+
 ## Building from Source
 
 ### Requirements
