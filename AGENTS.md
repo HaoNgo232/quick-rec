@@ -26,28 +26,38 @@ Quick Rec is a minimal, fast region screen recorder with a built-in History Vaul
 
 ## Verification & Build Workflows
 
-- **Frontend Typecheck & Build**:
+- **Typecheck & Build**:
   ```bash
-  bun run build
+  cargo check --all-targets
+  ```
+- **Linter**:
+  ```bash
+  cargo clippy --all-targets -- -D warnings
   ```
 - **Backend Unit Tests**:
   ```bash
-  cd src-tauri && cargo test
+  cargo test
   ```
-- **Release Packaging**:
+- **Release Build**:
   ```bash
-  ./build.sh
-  ```
-  Generates `dist/quick-rec_1.0.0_all.deb` and updates release binaries.
-- **Local Binary Deployment**:
-  ```bash
-  install -m 755 src-tauri/target/release/quick-rec ~/.local/bin/quick-rec
+  cargo build --release
   ```
 
 ## Definition of Done
 
 A task or feature is complete when:
-1. `cargo test` passes in `src-tauri` with zero test failures or regressions.
-2. `bun run build` compiles clean without TypeScript or Vite errors.
-3. `./build.sh` finishes with exit code 0.
+1. `cargo check --all-targets` passes with zero errors.
+2. `cargo clippy --all-targets -- -D warnings` passes with zero warnings.
+3. `cargo test` passes with zero test failures or regressions.
 4. Git commits follow conventional commits format (`feat(...)`, `fix(...)`, `refactor(...)`) in English.
+
+## Agent skills
+
+### Issue tracker
+
+Local markdown files under `.scratch/<feature-slug>/`. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context (`GLOSSARY.md` and `docs/adr/` at the repo root). See `docs/agents/domain.md`.
+
