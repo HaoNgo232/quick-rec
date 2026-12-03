@@ -1,0 +1,87 @@
+import { Theme } from "theme.slint";
+import { CloseIcon } from "icons.slint";
+
+export component Toast inherits Rectangle {
+    in property <bool> is_visible: false;
+    in property <string> message: "";
+    in property <string> action_label: "";
+
+    callback action();
+    callback dismiss();
+
+    visible: root.is_visible;
+    width: toast-box.width;
+    height: toast-box.height;
+
+    toast-box := Rectangle {
+        width: toast-layout.preferred-width + 32px;
+        height: 40px;
+        border-radius: Theme.radius-md;
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: Theme.border-strong;
+        drop-shadow-blur: 20px;
+        drop-shadow-color: #000000b0;
+
+        toast-layout := HorizontalLayout {
+            x: 16px;
+            spacing: 12px;
+            height: parent.height;
+
+            Text {
+                text: root.message;
+                font-size: 12px;
+                font-weight: 500;
+                color: Theme.text-primary;
+                vertical-alignment: center;
+            }
+
+            if (root.action_label != ""): Rectangle {
+                y: (parent.height - self.height) / 2;
+                width: action-txt.preferred-width + 16px;
+                height: 24px;
+                border-radius: Theme.radius-sm;
+                background: action-touch.has-hover ? Theme.surface-hover : Theme.surface-elevated;
+
+                action-txt := Text {
+                    text: root.action_label;
+                    font-size: 12px;
+                    font-weight: 700;
+                    color: action-touch.has-hover ? #fcd34d : Theme.amber;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                action-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.action();
+                    }
+                }
+            }
+
+            Rectangle {
+                y: (parent.height - self.height) / 2;
+                width: 24px;
+                height: 24px;
+                border-radius: Theme.radius-sm;
+                background: dismiss-touch.has-hover ? Theme.surface-hover : Theme.surface-elevated;
+
+                CloseIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: 13px;
+                    height: 13px;
+                    icon_color: dismiss-touch.has-hover ? Theme.text : Theme.text-secondary;
+                }
+
+                dismiss-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.dismiss();
+                    }
+                }
+            }
+        }
+    }
+}

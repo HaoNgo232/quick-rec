@@ -1,0 +1,322 @@
+import { Theme } from "theme.slint";
+import { CloseIcon } from "icons.slint";
+
+export component SettingsModal inherits Rectangle {
+    in property <bool> is_open: false;
+    in-out property <string> region_hotkey: "Super+Shift+R";
+    in-out property <string> fullscreen_hotkey: "Super+Shift+F";
+    in property <bool> fallback_active: false;
+    in property <string> fallback_message: "";
+
+    property <string> draft_region_hotkey: root.region_hotkey;
+    property <string> draft_fullscreen_hotkey: root.fullscreen_hotkey;
+
+    changed is_open => {
+        if (self.is_open) {
+            root.draft_region_hotkey = root.region_hotkey;
+            root.draft_fullscreen_hotkey = root.fullscreen_hotkey;
+        }
+    }
+
+    callback save(string, string);
+    callback reset_defaults();
+    callback cancel();
+
+    public function focus_modal() {
+        modal-focus.focus();
+    }
+
+    visible: root.is_open;
+    background: #000000cc;
+
+    TouchArea {
+        clicked => {
+            root.cancel();
+        }
+    }
+
+    modal-focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.cancel();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: Math.min(440px, parent.width - 48px);
+        height: dialog-col.preferred-height;
+        border-radius: Theme.radius-xl;
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: Theme.border;
+        drop-shadow-blur: 32px;
+        drop-shadow-color: #000000cc;
+        clip: true;
+
+        TouchArea { }
+
+        dialog-col := VerticalLayout {
+            // Header
+            Rectangle {
+                height: 48px;
+                background: Theme.surface;
+
+                Rectangle {
+                    y: parent.height - 1px;
+                    width: 100%;
+                    height: 1px;
+                    background: Theme.border;
+                }
+
+                HorizontalLayout {
+                    padding-left: 20px;
+                    padding-right: 12px;
+                    alignment: space-between;
+
+                    Text {
+                        text: "Settings";
+                        font-size: 14px;
+                        font-weight: 600;
+                        color: Theme.text-primary;
+                        vertical-alignment: center;
+                    }
+
+                    Rectangle {
+                        y: (parent.height - self.height) / 2;
+                        width: 30px;
+                        height: 30px;
+                        border-radius: Theme.radius-md;
+                        background: close-touch.has-hover ? Theme.surface-elevated : transparent;
+
+                        CloseIcon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            width: 16px;
+                            height: 16px;
+                            icon_color: close-touch.has-hover ? Theme.text-primary : Theme.text-secondary;
+                        }
+
+                        close-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.cancel();
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Body
+            VerticalLayout {
+                padding: 20px;
+                spacing: 14px;
+
+                Text {
+                    text: "Global Hotkeys";
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: Theme.text-light;
+                }
+
+                // Record Region Hotkey
+                VerticalLayout {
+                    spacing: 6px;
+
+                    Text {
+                        text: "Record Region";
+                        font-size: 12px;
+                        color: Theme.text-secondary;
+                    }
+
+                    Rectangle {
+                        height: 34px;
+                        border-radius: Theme.radius-md;
+                        background: Theme.bg;
+                        border-width: 1px;
+                        border-color: region-input.has-focus ? Theme.red-bright : Theme.border;
+
+                        region-input := TextInput {
+                            x: 10px;
+                            width: parent.width - 20px;
+                            height: parent.height;
+                            text <=> root.draft_region_hotkey;
+                            font-size: 12px;
+                            color: Theme.text;
+                            selection-background-color: Theme.red-bright;
+                            selection-foreground-color: #ffffff;
+                            vertical-alignment: center;
+                            single-line: true;
+                        }
+                    }
+                }
+
+                // Record Fullscreen Hotkey
+                VerticalLayout {
+                    spacing: 6px;
+
+                    Text {
+                        text: "Record Fullscreen";
+                        font-size: 12px;
+                        color: Theme.text-secondary;
+                    }
+
+                    Rectangle {
+                        height: 34px;
+                        border-radius: Theme.radius-md;
+                        background: Theme.bg;
+                        border-width: 1px;
+                        border-color: full-input.has-focus ? Theme.red-bright : Theme.border;
+
+                        full-input := TextInput {
+                            x: 10px;
+                            width: parent.width - 20px;
+                            height: parent.height;
+                            text <=> root.draft_fullscreen_hotkey;
+                            font-size: 12px;
+                            color: Theme.text;
+                            selection-background-color: Theme.red-bright;
+                            selection-foreground-color: #ffffff;
+                            vertical-alignment: center;
+                            single-line: true;
+                        }
+                    }
+                }
+
+                Text {
+                    text: "Examples: Super+Shift+R, Ctrl+Shift+R, Alt+F9";
+                    font-size: 11px;
+                    color: Theme.text-muted;
+                }
+
+                // Fallback status banner
+                if (root.fallback_active): Rectangle {
+                    border-radius: Theme.radius-md;
+                    background: Theme.amber-soft;
+                    border-width: 1px;
+                    border-color: #92400e;
+
+                    VerticalLayout {
+                        padding: 10px;
+                        spacing: 2px;
+
+                        Text {
+                            text: root.fallback_message != "" ? root.fallback_message : "Primary hotkey is reserved by the OS; fallback hotkey is active.";
+                            font-size: 11px;
+                            color: Theme.amber;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+
+            // Footer
+            Rectangle {
+                height: 54px;
+                background: Theme.surface-soft;
+
+                Rectangle {
+                    y: 0px;
+                    width: 100%;
+                    height: 1px;
+                    background: Theme.border;
+                }
+
+                HorizontalLayout {
+                    padding-left: 20px;
+                    padding-right: 20px;
+                    spacing: 8px;
+                    alignment: space-between;
+
+                    // Reset to Default
+                    Rectangle {
+                        y: (parent.height - self.height) / 2;
+                        width: reset-txt.preferred-width + 20px;
+                        height: 32px;
+                        border-radius: Theme.radius-md;
+                        background: reset-touch.has-hover ? Theme.surface-elevated : transparent;
+                        border-width: 1px;
+                        border-color: Theme.border;
+
+                        reset-txt := Text {
+                            text: "Reset to Default";
+                            font-size: 12px;
+                            color: reset-touch.has-hover ? Theme.text : Theme.text-secondary;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+
+                        reset-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.reset_defaults();
+                            }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 8px;
+
+                        // Cancel
+                        Rectangle {
+                            y: (parent.height - self.height) / 2;
+                            width: cancel-txt.preferred-width + 24px;
+                            height: 32px;
+                            border-radius: Theme.radius-md;
+                            background: cancel-touch.has-hover ? Theme.surface-hover : Theme.surface-elevated;
+                            border-width: 1px;
+                            border-color: Theme.border-strong;
+
+                            cancel-txt := Text {
+                                text: "Cancel";
+                                font-size: 12px;
+                                font-weight: 500;
+                                color: Theme.text;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+
+                            cancel-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.cancel();
+                                }
+                            }
+                        }
+
+                        // Save
+                        Rectangle {
+                            y: (parent.height - self.height) / 2;
+                            width: save-txt.preferred-width + 28px;
+                            height: 32px;
+                            border-radius: Theme.radius-md;
+                            background: save-touch.has-hover ? Theme.red-hover : Theme.red;
+                            border-width: 1px;
+                            border-color: Theme.red-bright;
+
+                            save-txt := Text {
+                                text: "Save";
+                                font-size: 12px;
+                                font-weight: 600;
+                                color: #ffffff;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+
+                            save-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.save(root.draft_region_hotkey, root.draft_fullscreen_hotkey);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

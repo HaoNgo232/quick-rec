@@ -1,0 +1,134 @@
+// Fullscreen transparent region selection overlay for Windows.
+// Allows drag-to-select a capture rectangle with live dimensions and Esc to cancel.
+
+export component RegionOverlayWindow inherits Window {
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    title: "Quick Rec - Select Region";
+
+    in property <length> screen_width: 1920px;
+    in property <length> screen_height: 1080px;
+
+    callback region_selected(int, int, int, int);
+    callback canceled();
+
+    preferred-width: root.screen_width;
+    preferred-height: root.screen_height;
+
+    property <bool> is_dragging: false;
+    property <length> start_x: 0px;
+    property <length> start_y: 0px;
+    property <length> current_x: 0px;
+    property <length> current_y: 0px;
+
+    property <length> sel_x: Math.min(root.start_x, root.current_x);
+    property <length> sel_y: Math.min(root.start_y, root.current_y);
+    property <length> sel_w: Math.abs(root.current_x - root.start_x);
+    property <length> sel_h: Math.abs(root.current_y - root.start_y);
+
+    // Semi-transparent scrim so mouse events are captured across the full screen
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #00000044;
+    }
+
+    // Instruction pill at top center
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 20px;
+        width: hint-txt.preferred-width + 28px;
+        height: 32px;
+        border-radius: 16px;
+        background: #18181be6;
+        border-width: 1px;
+        border-color: #3f3f46;
+
+        hint-txt := Text {
+            text: "Drag to select recording region  •  Press Esc to cancel";
+            font-size: 12px;
+            font-weight: 500;
+            color: #fafafa;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    // Active selection rectangle
+    if (root.is_dragging && root.sel_w > 2px && root.sel_h > 2px): Rectangle {
+        x: root.sel_x;
+        y: root.sel_y;
+        width: root.sel_w;
+        height: root.sel_h;
+        background: #ffffff14;
+        border-width: 2px;
+        border-color: #ef4444;
+
+        // Dimensions badge
+        Rectangle {
+            x: 0px;
+            y: root.sel_y > 28px ? -26px : 6px;
+            width: dim-txt.preferred-width + 14px;
+            height: 22px;
+            border-radius: 4px;
+            background: #dc2626;
+
+            dim-txt := Text {
+                text: Math.round(root.sel_w / 1px) + " × " + Math.round(root.sel_h / 1px);
+                font-size: 11px;
+                font-weight: 600;
+                color: #ffffff;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    FocusScope {
+        init => {
+            self.focus();
+        }
+
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.is_dragging = false;
+                root.canceled();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    TouchArea {
+        width: 100%;
+        height: 100%;
+        mouse-cursor: crosshair;
+
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                root.is_dragging = true;
+                root.start_x = self.mouse-x;
+                root.start_y = self.mouse-y;
+                root.current_x = self.mouse-x;
+                root.current_y = self.mouse-y;
+            } else if (event.kind == PointerEventKind.move && root.is_dragging) {
+                root.current_x = self.mouse-x;
+                root.current_y = self.mouse-y;
+            } else if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left && root.is_dragging) {
+                root.current_x = self.mouse-x;
+                root.current_y = self.mouse-y;
+                root.is_dragging = false;
+
+                if (root.sel_w >= 10px && root.sel_h >= 10px) {
+                    root.region_selected(
+                        Math.round(root.sel_x / 1phx),
+                        Math.round(root.sel_y / 1phx),
+                        Math.round(root.sel_w / 1phx),
+                        Math.round(root.sel_h / 1phx)
+                    );
+                }
+            }
+        }
+    }
+}

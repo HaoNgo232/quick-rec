@@ -1,0 +1,271 @@
+import { Theme } from "theme.slint";
+import { ClipItem } from "types.slint";
+import {
+    VideoIcon,
+    PlayIcon,
+    ClockIcon,
+    CopyIcon,
+    CheckIcon,
+    ExternalLinkIcon,
+    TrashIcon,
+} from "icons.slint";
+
+export component ClipCard inherits Rectangle {
+    in property <ClipItem> item;
+    in property <bool> is_copied: false;
+
+    callback preview(int);
+    callback copy_path(int);
+    callback open_external(int);
+    callback delete_clip(int);
+
+    border-radius: Theme.radius-lg;
+    background: card-hover.has-hover || thumb-touch.has-hover ? Theme.surface : Theme.surface-soft;
+    border-width: item.is_new ? 2px : 1px;
+    border-color: item.is_new ? Theme.red-bright : (card-hover.has-hover || thumb-touch.has-hover ? Theme.border-strong : Theme.border);
+    clip: true;
+
+    card-hover := TouchArea {
+        // Passive hover tracker behind interactive children
+    }
+
+    VerticalLayout {
+        // Thumbnail Area (16:9)
+        thumb-box := Rectangle {
+            width: 100%;
+            height: self.width * 9 / 16;
+            background: Theme.bg;
+            clip: true;
+
+            if (item.has_thumbnail): Image {
+                width: 100%;
+                height: 100%;
+                source: item.thumbnail;
+                image-fit: cover;
+            }
+
+            if (!item.has_thumbnail): VerticalLayout {
+                alignment: center;
+                spacing: 4px;
+
+                VideoIcon {
+                    x: (parent.width - self.width) / 2;
+                    width: 24px;
+                    height: 24px;
+                    icon_color: Theme.text-dim;
+                }
+
+                Text {
+                    text: "No thumbnail";
+                    font-size: 10px;
+                    color: Theme.text-dim;
+                    horizontal-alignment: center;
+                }
+            }
+
+            // Hover Play Overlay
+            Rectangle {
+                width: 100%;
+                height: 100%;
+                background: #00000066;
+                opacity: thumb-touch.has-hover ? 1.0 : 0.0;
+
+                animate opacity { duration: 150ms; }
+
+                Rectangle {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: 36px;
+                    height: 36px;
+                    border-radius: 18px;
+                    background: Theme.red;
+                    drop-shadow-blur: 10px;
+                    drop-shadow-color: #00000080;
+
+                    PlayIcon {
+                        x: (parent.width - self.width) / 2 + 1px;
+                        y: (parent.height - self.height) / 2;
+                        width: 16px;
+                        height: 16px;
+                        icon_color: #ffffff;
+                    }
+                }
+            }
+
+            // Duration Badge
+            Rectangle {
+                x: parent.width - self.width - 6px;
+                y: parent.height - self.height - 6px;
+                width: dur-layout.preferred-width + 12px;
+                height: 20px;
+                border-radius: Theme.radius-sm;
+                background: #000000cc;
+                border-width: 1px;
+                border-color: Theme.border;
+
+                dur-layout := HorizontalLayout {
+                    x: 6px;
+                    spacing: 4px;
+                    height: parent.height;
+
+                    ClockIcon {
+                        y: (parent.height - self.height) / 2;
+                        width: 10px;
+                        height: 10px;
+                        icon_color: Theme.text-light;
+                    }
+
+                    Text {
+                        text: item.duration_text;
+                        font-size: 11px;
+                        color: Theme.text-light;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            thumb-touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.preview(item.id);
+                }
+            }
+        }
+
+        // Card Body: Meta + Actions
+        VerticalLayout {
+            padding: 12px;
+            spacing: 10px;
+
+            // Meta Row
+            HorizontalLayout {
+                alignment: space-between;
+
+                Text {
+                    text: item.resolution_text;
+                    font-size: 11px;
+                    color: Theme.text-secondary;
+                }
+
+                Text {
+                    text: item.size_text;
+                    font-size: 11px;
+                    color: Theme.text-secondary;
+                }
+
+                Text {
+                    text: item.created_at_text;
+                    font-size: 11px;
+                    color: Theme.text-secondary;
+                }
+            }
+
+            // Hairline Divider
+            Rectangle {
+                height: 1px;
+                width: 100%;
+                background: Theme.border;
+            }
+
+            // Actions Row
+            HorizontalLayout {
+                spacing: 6px;
+
+                // Copy Path Button
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: 30px;
+                    border-radius: Theme.radius-md;
+                    background: root.is_copied ? Theme.emerald : (copy-touch.has-hover ? Theme.surface-hover : Theme.surface-elevated);
+                    border-width: root.is_copied ? 0px : 1px;
+                    border-color: Theme.border-strong;
+
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 6px;
+                        height: parent.height;
+
+                        if (root.is_copied): CheckIcon {
+                            y: (parent.height - self.height) / 2;
+                            width: 14px;
+                            height: 14px;
+                            icon_color: #ffffff;
+                        }
+
+                        if (!root.is_copied): CopyIcon {
+                            y: (parent.height - self.height) / 2;
+                            width: 14px;
+                            height: 14px;
+                            icon_color: Theme.text-secondary;
+                        }
+
+                        Text {
+                            text: root.is_copied ? "Copied!" : "Copy Path";
+                            font-size: 12px;
+                            font-weight: 500;
+                            color: root.is_copied ? #ffffff : Theme.text;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    copy-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.copy_path(item.id);
+                        }
+                    }
+                }
+
+                // Open External Button
+                Rectangle {
+                    width: 30px;
+                    height: 30px;
+                    border-radius: Theme.radius-md;
+                    background: open-touch.has-hover ? Theme.surface-hover : Theme.surface-elevated;
+                    border-width: 1px;
+                    border-color: Theme.border-strong;
+
+                    ExternalLinkIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        width: 14px;
+                        height: 14px;
+                        icon_color: open-touch.has-hover ? Theme.text-primary : Theme.text-secondary;
+                    }
+
+                    open-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.open_external(item.id);
+                        }
+                    }
+                }
+
+                // Delete Button
+                Rectangle {
+                    width: 30px;
+                    height: 30px;
+                    border-radius: Theme.radius-md;
+                    background: del-touch.has-hover ? #ef444433 : Theme.surface-elevated;
+                    border-width: 1px;
+                    border-color: del-touch.has-hover ? #ef444455 : Theme.border-strong;
+
+                    TrashIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        width: 14px;
+                        height: 14px;
+                        icon_color: del-touch.has-hover ? Theme.red-text : Theme.text-secondary;
+                    }
+
+                    del-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.delete_clip(item.id);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
