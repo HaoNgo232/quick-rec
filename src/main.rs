@@ -867,7 +867,7 @@ fn main() -> Result<()> {
     }
 
     ui.show()?;
-    slint::run_event_loop()?;
+    slint::run_event_loop_until_quit()?;
     ctrl.commit_pending_delete();
     Ok(())
 }
