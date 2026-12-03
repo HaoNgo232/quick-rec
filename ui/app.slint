@@ -1,0 +1,202 @@
+import { Theme } from "theme.slint";
+import { ClipItem, AppState } from "types.slint";
+import { Header } from "header.slint";
+import { VaultGrid } from "vault_grid.slint";
+import { PreviewModal } from "preview_modal.slint";
+import { SettingsModal } from "settings_modal.slint";
+import { Toast } from "toast.slint";
+import { RegionOverlayWindow } from "region_overlay.slint";
+
+export { ClipItem, AppState, RegionOverlayWindow }
+
+export component AppWindow inherits Window {
+    title: "Quick Rec";
+    preferred-width: 980px;
+    preferred-height: 680px;
+    min-width: 680px;
+    min-height: 480px;
+    background: Theme.bg;
+
+    // Vault & Recording State
+    in property <[ClipItem]> clips: [];
+    in property <int> total_clips_count: 0;
+    in property <string> total_size_text: "0 B";
+    in-out property <string> search_query: "";
+    in property <bool> is_recording: false;
+    in property <int> copied_clip_id: -1;
+    in property <string> region_hotkey: "Super+Shift+R";
+    in property <string> fullscreen_hotkey: "Super+Shift+F";
+
+    // Preview Modal State
+    in property <bool> preview_open: false;
+    in property <string> preview_filename: "";
+    in property <string> preview_path: "";
+    in property <image> preview_frame;
+    in property <bool> preview_has_frame: false;
+    in property <bool> preview_loading: false;
+    in property <bool> preview_playing: false;
+    in property <string> preview_position_text: "00:00 / 00:00";
+    in property <float> preview_progress: 0.0;
+
+    // Settings Modal State
+    in property <bool> settings_open: false;
+    in-out property <string> settings_region_hotkey: "Super+Shift+R";
+    in-out property <string> settings_fullscreen_hotkey: "Super+Shift+F";
+    in property <bool> fallback_hotkey_active: false;
+    in property <string> fallback_hotkey_note: "";
+
+    // Toast State
+    in property <bool> toast_visible: false;
+    in property <string> toast_message: "";
+    in property <string> toast_action_label: "";
+
+    // Callbacks for Rust Integration
+    callback search_changed(string);
+    callback clear_search();
+    callback clear_vault();
+    callback toggle_record();
+    callback toggle_record_fullscreen();
+
+    callback preview_clip(int);
+    callback copy_clip_path(int);
+    callback open_clip_external(int);
+    callback delete_clip(int);
+
+    callback close_preview();
+    callback toggle_preview_play_pause();
+    callback seek_preview(float);
+    callback reveal_preview_in_folder();
+    callback open_preview_external();
+
+    callback open_settings();
+    callback save_settings(string, string);
+    callback reset_settings_defaults();
+    callback cancel_settings();
+
+    callback toast_action();
+    callback dismiss_toast();
+
+    VerticalLayout {
+        Header {
+            search_query <=> root.search_query;
+            is_recording: root.is_recording;
+            total_clips_count: root.total_clips_count;
+            total_size_text: root.total_size_text;
+            region_hotkey: root.region_hotkey;
+            fullscreen_hotkey: root.fullscreen_hotkey;
+
+            search_changed(q) => {
+                root.search_changed(q);
+            }
+            clear_search => {
+                root.clear_search();
+            }
+            clear_vault => {
+                root.clear_vault();
+            }
+            toggle_record => {
+                root.toggle_record();
+            }
+            toggle_record_fullscreen => {
+                root.toggle_record_fullscreen();
+            }
+            open_settings => {
+                root.open_settings();
+            }
+        }
+
+        VaultGrid {
+            vertical-stretch: 1;
+            clips: root.clips;
+            total_clips_count: root.total_clips_count;
+            search_query: root.search_query;
+            copied_clip_id: root.copied_clip_id;
+            region_hotkey: root.region_hotkey;
+
+            clear_search => {
+                root.search_query = "";
+                root.clear_search();
+            }
+            preview_clip(id) => {
+                root.preview_clip(id);
+            }
+            copy_clip_path(id) => {
+                root.copy_clip_path(id);
+            }
+            open_clip_external(id) => {
+                root.open_clip_external(id);
+            }
+            delete_clip(id) => {
+                root.delete_clip(id);
+            }
+        }
+    }
+
+    // Preview Modal Overlay
+    PreviewModal {
+        width: 100%;
+        height: 100%;
+        is_open: root.preview_open;
+        clip_filename: root.preview_filename;
+        clip_path: root.preview_path;
+        frame_image: root.preview_frame;
+        has_frame: root.preview_has_frame;
+        is_loading: root.preview_loading;
+        is_playing: root.preview_playing;
+        position_text: root.preview_position_text;
+        progress: root.preview_progress;
+
+        close => {
+            root.close_preview();
+        }
+        toggle_play_pause => {
+            root.toggle_preview_play_pause();
+        }
+        seek(p) => {
+            root.seek_preview(p);
+        }
+        reveal_in_folder => {
+            root.reveal_preview_in_folder();
+        }
+        open_external => {
+            root.open_preview_external();
+        }
+    }
+
+    // Settings Modal Overlay
+    SettingsModal {
+        width: 100%;
+        height: 100%;
+        is_open: root.settings_open;
+        region_hotkey <=> root.settings_region_hotkey;
+        fullscreen_hotkey <=> root.settings_fullscreen_hotkey;
+        fallback_active: root.fallback_hotkey_active;
+        fallback_message: root.fallback_hotkey_note;
+
+        save(r, f) => {
+            root.save_settings(r, f);
+        }
+        reset_defaults => {
+            root.reset_settings_defaults();
+        }
+        cancel => {
+            root.cancel_settings();
+        }
+    }
+
+    // Bottom-centered Toast Banner
+    Toast {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - 20px;
+        is_visible: root.toast_visible;
+        message: root.toast_message;
+        action_label: root.toast_action_label;
+
+        action => {
+            root.toast_action();
+        }
+        dismiss => {
+            root.dismiss_toast();
+        }
+    }
+}

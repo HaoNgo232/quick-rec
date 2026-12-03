@@ -1,0 +1,27 @@
+// Shared data structures and state definitions for Quick Rec UI.
+
+export struct ClipItem {
+    id: int,
+    file_path: string,
+    thumbnail_path: string,
+    thumbnail: image,
+    has_thumbnail: bool,
+    duration_text: string,
+    resolution_text: string,
+    size_text: string,
+    created_at_text: string,
+    is_new: bool,
+}
+
+export global AppState {
+    in-out property <[ClipItem]> clips: [];
+    in-out property <int> total_clips_count: 0;
+    in-out property <string> total_size_text: "0 B";
+    in-out property <string> search_query: "";
+    in-out property <bool> is_recording: false;
+    in-out property <int> copied_clip_id: -1;
+    in-out property <string> region_hotkey: "Super+Shift+R";
+    in-out property <string> fullscreen_hotkey: "Super+Shift+F";
+    in-out property <bool> fallback_hotkey_active: false;
+    in-out property <string> fallback_hotkey_note: "";
+}
