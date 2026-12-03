@@ -433,8 +433,15 @@ fn trigger_toggle_region(
         let _ = ui.hide();
         let (sw, sh) = platform::primary_screen_size();
         if let Ok(overlay) = RegionOverlayWindow::new() {
-            overlay.set_screen_width(sw as f32);
-            overlay.set_screen_height(sh as f32);
+            let scale = overlay.window().scale_factor().max(1.0);
+            overlay.set_screen_width(sw as f32 / scale);
+            overlay.set_screen_height(sh as f32 / scale);
+            overlay
+                .window()
+                .set_position(slint::PhysicalPosition::new(0, 0));
+            overlay
+                .window()
+                .set_size(slint::PhysicalSize::new(sw, sh));
 
             let ui_weak = ui.as_weak();
             let ctrl_clone = Rc::clone(ctrl);
