@@ -38,10 +38,11 @@ export component Header inherits Rectangle {
         padding-left: 20px;
         padding-right: 20px;
         spacing: 16px;
-        alignment: space-between;
+        alignment: stretch;
 
         // Left: Brand + Vault badge
         HorizontalLayout {
+            horizontal-stretch: 0;
             spacing: 12px;
             alignment: start;
 
@@ -99,13 +100,21 @@ export component Header inherits Rectangle {
         // Center: Search input
         Rectangle {
             horizontal-stretch: 1;
-            max-width: 320px;
-            height: 32px;
+            min-width: 240px;
+            max-width: 420px;
+            height: 34px;
             y: (parent.height - self.height) / 2;
-            border-radius: Theme.radius-md;
+            border-radius: 8px;
             background: Theme.surface;
             border-width: 1px;
             border-color: search-input.has-focus ? Theme.border-strong : Theme.border;
+
+            TouchArea {
+                mouse-cursor: text;
+                clicked => {
+                    search-input.focus();
+                }
+            }
 
             SearchIcon {
                 x: 10px;
@@ -118,9 +127,10 @@ export component Header inherits Rectangle {
             // Placeholder text
             if (root.search_query == ""): Text {
                 x: 32px;
+                y: 0px;
                 width: parent.width - 64px;
                 height: parent.height;
-                text: "Search recordings...";
+                text: "Search clips...";
                 font-size: 12px;
                 color: Theme.text-muted;
                 vertical-alignment: center;
@@ -174,13 +184,15 @@ export component Header inherits Rectangle {
 
         // Right: Clear All, Settings, Record controls
         HorizontalLayout {
+            horizontal-stretch: 0;
             spacing: 8px;
             alignment: end;
 
             // Clear All button
             if (root.total_clips_count > 0): Rectangle {
                 y: (parent.height - self.height) / 2;
-                width: clear-all-layout.preferred-width + 20px;
+                width: clear-all-layout.preferred-width;
+                horizontal-stretch: 0;
                 height: 32px;
                 border-radius: Theme.radius-md;
                 background: clear-all-touch.has-hover ? Theme.red-soft.transparentize(0.4) : transparent;
@@ -188,7 +200,8 @@ export component Header inherits Rectangle {
                 border-color: clear-all-touch.has-hover ? Theme.red-bright.transparentize(0.7) : Theme.border;
 
                 clear-all-layout := HorizontalLayout {
-                    x: 10px;
+                    padding-left: 10px;
+                    padding-right: 10px;
                     spacing: 6px;
                     height: parent.height;
 
@@ -209,7 +222,7 @@ export component Header inherits Rectangle {
 
                     Rectangle {
                         y: (parent.height - self.height) / 2;
-                        width: size-badge-text.preferred-width + 10px;
+                        width: size-badge-text.preferred-width + 12px;
                         height: 18px;
                         border-radius: Theme.radius-sm;
                         background: clear-all-touch.has-hover ? Theme.red-soft : Theme.surface-elevated;
@@ -238,6 +251,7 @@ export component Header inherits Rectangle {
             Rectangle {
                 y: (parent.height - self.height) / 2;
                 width: 32px;
+                horizontal-stretch: 0;
                 height: 32px;
                 border-radius: Theme.radius-md;
                 background: settings-touch.has-hover ? Theme.surface-elevated : Theme.surface;
@@ -265,7 +279,8 @@ export component Header inherits Rectangle {
             // Recording CTA: Stop Recording vs Segmented Record Region / Fullscreen
             if (root.is_recording): Rectangle {
                 y: (parent.height - self.height) / 2;
-                width: stop-layout.preferred-width + 24px;
+                width: stop-layout.preferred-width;
+                horizontal-stretch: 0;
                 height: 32px;
                 border-radius: Theme.radius-md;
                 background: stop-touch.has-hover ? Theme.red-hover : Theme.red;
@@ -273,7 +288,8 @@ export component Header inherits Rectangle {
                 border-color: Theme.red-bright;
 
                 stop-layout := HorizontalLayout {
-                    x: 12px;
+                    padding-left: 12px;
+                    padding-right: 12px;
                     spacing: 8px;
                     height: parent.height;
 
@@ -295,7 +311,7 @@ export component Header inherits Rectangle {
 
                     Rectangle {
                         y: (parent.height - self.height) / 2;
-                        width: stop-kbd.preferred-width + 8px;
+                        width: stop-kbd.preferred-width + 10px;
                         height: 18px;
                         border-radius: Theme.radius-sm;
                         background: #00000066;
@@ -320,7 +336,8 @@ export component Header inherits Rectangle {
 
             if (!root.is_recording): Rectangle {
                 y: (parent.height - self.height) / 2;
-                width: seg-layout.preferred-width + 4px;
+                width: seg-layout.preferred-width;
+                horizontal-stretch: 0;
                 height: 32px;
                 border-radius: Theme.radius-md;
                 background: Theme.surface-elevated;
@@ -328,20 +345,20 @@ export component Header inherits Rectangle {
                 border-color: Theme.border-strong;
 
                 seg-layout := HorizontalLayout {
-                    x: 2px;
-                    y: 2px;
-                    height: 28px;
+                    padding: 2px;
+                    height: parent.height;
                     spacing: 2px;
 
                     // Record Region button
                     Rectangle {
-                        width: region-btn-layout.preferred-width + 16px;
-                        height: parent.height;
+                        width: region-btn-layout.preferred-width;
+                        height: parent.height - 4px;
                         border-radius: 6px;
                         background: region-touch.has-hover ? Theme.surface-hover : transparent;
 
                         region-btn-layout := HorizontalLayout {
-                            x: 8px;
+                            padding-left: 8px;
+                            padding-right: 8px;
                             spacing: 6px;
                             height: parent.height;
 
@@ -363,7 +380,7 @@ export component Header inherits Rectangle {
 
                             Rectangle {
                                 y: (parent.height - self.height) / 2;
-                                width: region-kbd.preferred-width + 8px;
+                                width: region-kbd.preferred-width + 10px;
                                 height: 18px;
                                 border-radius: Theme.radius-sm;
                                 background: #00000066;
@@ -396,13 +413,14 @@ export component Header inherits Rectangle {
 
                     // Fullscreen button
                     Rectangle {
-                        width: full-btn-layout.preferred-width + 16px;
-                        height: parent.height;
+                        width: full-btn-layout.preferred-width;
+                        height: parent.height - 4px;
                         border-radius: 6px;
                         background: full-touch.has-hover ? Theme.surface-hover : transparent;
 
                         full-btn-layout := HorizontalLayout {
-                            x: 8px;
+                            padding-left: 8px;
+                            padding-right: 8px;
                             spacing: 6px;
                             height: parent.height;
 
@@ -423,7 +441,7 @@ export component Header inherits Rectangle {
 
                             Rectangle {
                                 y: (parent.height - self.height) / 2;
-                                width: full-kbd.preferred-width + 8px;
+                                width: full-kbd.preferred-width + 10px;
                                 height: 18px;
                                 border-radius: Theme.radius-sm;
                                 background: #00000066;

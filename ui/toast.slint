@@ -10,11 +10,11 @@ export component Toast inherits Rectangle {
     callback dismiss();
 
     visible: root.is_visible;
-    width: toast-box.width;
-    height: toast-box.height;
+    width: self.preferred-width;
+    height: 40px;
 
-    toast-box := Rectangle {
-        width: toast-layout.preferred-width + 32px;
+    if (root.visible): Rectangle {
+        width: toast-layout.preferred-width;
         height: 40px;
         border-radius: Theme.radius-md;
         background: Theme.surface;
@@ -24,7 +24,8 @@ export component Toast inherits Rectangle {
         drop-shadow-color: #000000b0;
 
         toast-layout := HorizontalLayout {
-            x: 16px;
+            padding-left: 16px;
+            padding-right: 16px;
             spacing: 12px;
             height: parent.height;
 

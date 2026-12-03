@@ -43,6 +43,8 @@ struct AppController {
     registered_fullscreen_hk: Mutex<Option<HotKey>>,
     region_hk_id: Mutex<Option<u32>>,
     fullscreen_hk_id: Mutex<Option<u32>>,
+    pill_window: RefCell<Option<RecordingPillWindow>>,
+    pill_timer: slint::Timer,
 }
 
 impl AppController {
@@ -62,6 +64,8 @@ impl AppController {
             registered_fullscreen_hk: Mutex::new(None),
             region_hk_id: Mutex::new(None),
             fullscreen_hk_id: Mutex::new(None),
+            pill_window: RefCell::new(None),
+            pill_timer: slint::Timer::default(),
         }
     }
 
@@ -186,13 +190,94 @@ impl AppController {
         }
     }
 
-    fn start_recording_with_rect(&self, ui: &AppWindow, rect: Rect) {
+    fn hide_recording_pill(&self) {
+        self.pill_timer.stop();
+        if let Some(pill) = self.pill_window.borrow_mut().take() {
+            let _ = pill.hide();
+        }
+    }
+
+    fn show_recording_pill(
+        &self,
+        ui: &AppWindow,
+        rect: Rect,
+        new_clip_timer: &Rc<slint::Timer>,
+        ctrl: &Rc<Self>,
+    ) {
+        self.hide_recording_pill();
+
+        let Ok(pill) = RecordingPillWindow::new() else {
+            return;
+        };
+        pill.set_elapsed_text("00:00".into());
+        pill.set_hotkey_hint(ui.get_region_hotkey());
+
+        let ui_weak = ui.as_weak();
+        let nct = Rc::clone(new_clip_timer);
+        let ctrl_c = Rc::clone(ctrl);
+        pill.on_stop_clicked(move || {
+            if let Some(u) = ui_weak.upgrade() {
+                ctrl_c.stop_recording(&u, &nct, &ctrl_c);
+            }
+        });
+
+        let _ = pill.show();
+        platform::exclude_slint_window_from_capture("Quick Rec - Recording");
+
+        let (sw, sh) = platform::primary_screen_size();
+        let size = pill.window().size();
+        let pill_w = if size.width > 0 { size.width as i32 } else { 220 };
+        let pill_h = if size.height > 0 { size.height as i32 } else { 36 };
+        let gap = 8;
+
+        let max_x = (sw as i32 - pill_w - 8).max(8);
+        let px = (rect.x + (rect.width as i32 - pill_w) / 2).clamp(8, max_x);
+
+        let above_y = rect.y - pill_h - gap;
+        let below_y = rect.y + rect.height as i32 + gap;
+        let py = if above_y >= 8 {
+            above_y
+        } else if below_y + pill_h <= sh as i32 - 8 {
+            below_y
+        } else {
+            12
+        };
+
+        pill.window()
+            .set_position(slint::WindowPosition::Physical(slint::PhysicalPosition::new(
+                px, py,
+            )));
+
+        let pill_weak = pill.as_weak();
+        let start_time = std::time::Instant::now();
+        self.pill_timer.start(
+            slint::TimerMode::Repeated,
+            Duration::from_secs(1),
+            move || {
+                if let Some(p) = pill_weak.upgrade() {
+                    let secs = start_time.elapsed().as_secs();
+                    p.set_elapsed_text(format!("{:02}:{:02}", secs / 60, secs % 60).into());
+                }
+            },
+        );
+
+        *self.pill_window.borrow_mut() = Some(pill);
+    }
+
+    fn start_recording_with_rect(
+        &self,
+        ui: &AppWindow,
+        rect: Rect,
+        new_clip_timer: &Rc<slint::Timer>,
+        ctrl: &Rc<Self>,
+    ) {
         let filename = format!("rec_{}.mp4", chrono::Utc::now().format("%Y%m%d_%H%M%S"));
         let output_path = self.recordings_dir.join(filename);
         match self.recorder.start(rect, &output_path) {
             Ok(()) => {
                 Deskboard::play_sound_start();
                 ui.set_is_recording(true);
+                self.show_recording_pill(ui, rect, new_clip_timer, ctrl);
             }
             Err(e) => {
                 show_toast(ui, &format!("Failed to start recording: {}", e), "");
@@ -201,6 +286,7 @@ impl AppController {
     }
 
     fn stop_recording(&self, ui: &AppWindow, new_clip_timer: &slint::Timer, ctrl: &Rc<Self>) {
+        self.hide_recording_pill();
         match self.recorder.stop() {
             Ok((output_path, duration_ms, rect, file_size)) => {
                 Deskboard::play_sound_stop();
@@ -335,7 +421,7 @@ fn build_tray_icon_image() -> Icon {
 fn trigger_toggle_region(
     ui: &AppWindow,
     ctrl: &Rc<AppController>,
-    new_clip_timer: &slint::Timer,
+    new_clip_timer: &Rc<slint::Timer>,
     overlay_holder: &Rc<RefCell<Option<RegionOverlayWindow>>>,
 ) {
     if ctrl.recorder.is_recording() {
@@ -352,6 +438,7 @@ fn trigger_toggle_region(
 
             let ui_weak = ui.as_weak();
             let ctrl_clone = Rc::clone(ctrl);
+            let nct_clone = Rc::clone(new_clip_timer);
             let holder_clone = Rc::clone(overlay_holder);
             overlay.on_region_selected(move |x, y, w, h| {
                 if let Some(ov) = holder_clone.borrow_mut().take() {
@@ -360,7 +447,7 @@ fn trigger_toggle_region(
                 let rect = Rect::new(x, y, w.max(0) as u32, h.max(0) as u32).normalized();
                 if rect.width >= 10 && rect.height >= 10 {
                     if let Some(u) = ui_weak.upgrade() {
-                        ctrl_clone.start_recording_with_rect(&u, rect);
+                        ctrl_clone.start_recording_with_rect(&u, rect, &nct_clone, &ctrl_clone);
                     }
                 } else if let Some(u) = ui_weak.upgrade() {
                     let _ = u.show();
@@ -382,21 +469,21 @@ fn trigger_toggle_region(
             *overlay_holder.borrow_mut() = Some(overlay);
         }
     } else if let Ok(Some(rect)) = Recorder::pick_region() {
-        ctrl.start_recording_with_rect(ui, rect);
+        ctrl.start_recording_with_rect(ui, rect, new_clip_timer, ctrl);
     }
 }
 
 fn trigger_toggle_fullscreen(
     ui: &AppWindow,
     ctrl: &Rc<AppController>,
-    new_clip_timer: &slint::Timer,
+    new_clip_timer: &Rc<slint::Timer>,
 ) {
     if ctrl.recorder.is_recording() {
         ctrl.stop_recording(ui, new_clip_timer, ctrl);
     } else {
         let (sw, sh) = platform::primary_screen_size();
         let rect = Rect::new(0, 0, sw, sh).normalized();
-        ctrl.start_recording_with_rect(ui, rect);
+        ctrl.start_recording_with_rect(ui, rect, new_clip_timer, ctrl);
     }
 }
 
@@ -449,6 +536,7 @@ fn main() -> Result<()> {
     let copied_timer = Rc::new(slint::Timer::default());
     let new_clip_timer = Rc::new(slint::Timer::default());
     let overlay_holder: Rc<RefCell<Option<RegionOverlayWindow>>> = Rc::new(RefCell::new(None));
+    let tray_icon_holder: Rc<RefCell<Option<tray_icon::TrayIcon>>> = Rc::new(RefCell::new(None));
 
     // 4. Wire UI callbacks
     {
@@ -742,6 +830,7 @@ fn main() -> Result<()> {
     {
         let ui_weak = ui.as_weak();
         let ctrl_c = Rc::clone(&ctrl);
+        let tray_c = Rc::clone(&tray_icon_holder);
         ui.on_save_settings(move |r, f| {
             if let Some(u) = ui_weak.upgrade() {
                 {
@@ -751,6 +840,14 @@ fn main() -> Result<()> {
                     let _ = s.save();
                 }
                 ctrl_c.register_hotkeys(&u);
+                if let Some(ref tray) = *tray_c.borrow() {
+                    let tip = format!(
+                        "Quick Rec — Region: {} | Fullscreen: {}",
+                        u.get_region_hotkey(),
+                        u.get_fullscreen_hotkey()
+                    );
+                    let _ = tray.set_tooltip(Some(tip));
+                }
                 u.set_settings_open(false);
                 show_toast(&u, "Settings saved", "");
             }
@@ -796,12 +893,18 @@ fn main() -> Result<()> {
     let fullscreen_id = item_fullscreen.id().clone();
     let quit_id = item_quit.id().clone();
 
-    let _tray_icon = TrayIconBuilder::new()
+    let tray_tooltip = format!(
+        "Quick Rec — Region: {} | Fullscreen: {}",
+        ui.get_region_hotkey(),
+        ui.get_fullscreen_hotkey()
+    );
+    let tray_icon = TrayIconBuilder::new()
         .with_menu(Box::new(tray_menu))
-        .with_tooltip("Quick Rec")
+        .with_tooltip(tray_tooltip)
         .with_icon(build_tray_icon_image())
         .build()
         .ok();
+    *tray_icon_holder.borrow_mut() = tray_icon;
 
     // 7. Poll hotkeys & tray events on UI thread (50ms)
     let event_timer = slint::Timer::default();

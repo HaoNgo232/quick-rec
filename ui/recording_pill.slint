@@ -1,0 +1,92 @@
+import { Theme } from "theme.slint";
+
+// Floating compact recording status pill shown while a recording is active.
+export component RecordingPillWindow inherits Window {
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    title: "Quick Rec - Recording";
+
+    in property <string> elapsed_text: "00:00";
+    in property <string> hotkey_hint: "Ctrl+Shift+R";
+
+    callback stop_clicked();
+
+    preferred-width: pill.width;
+    preferred-height: pill.height;
+
+    pill := Rectangle {
+        width: pill-layout.preferred-width;
+        height: 36px;
+        border-radius: 18px;
+        background: #18181bf2;
+        border-width: 1px;
+        border-color: Theme.border-strong;
+
+        pill-layout := HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 6px;
+            spacing: 10px;
+            height: parent.height;
+
+            // Red recording indicator dot
+            Rectangle {
+                y: (parent.height - self.height) / 2;
+                width: 8px;
+                height: 8px;
+                border-radius: 4px;
+                background: Theme.red-bright;
+            }
+
+            // Elapsed time
+            Text {
+                text: root.elapsed_text;
+                font-size: 12px;
+                font-weight: 600;
+                color: Theme.text-primary;
+                vertical-alignment: center;
+            }
+
+            // Clickable Stop button
+            Rectangle {
+                y: (parent.height - self.height) / 2;
+                width: stop-btn-layout.preferred-width;
+                height: 24px;
+                border-radius: 12px;
+                background: stop-touch.has-hover ? Theme.red-hover : Theme.red;
+
+                stop-btn-layout := HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    spacing: 6px;
+                    height: parent.height;
+
+                    Rectangle {
+                        y: (parent.height - self.height) / 2;
+                        width: 7px;
+                        height: 7px;
+                        border-radius: 1.5px;
+                        background: #ffffff;
+                    }
+
+                    Text {
+                        text: root.hotkey_hint != "" ? "Stop (" + root.hotkey_hint + ")" : "Stop";
+                        font-size: 11px;
+                        font-weight: 600;
+                        color: #ffffff;
+                        vertical-alignment: center;
+                    }
+                }
+
+                stop-touch := TouchArea {
+                    accessible-role: button;
+                    accessible-label: "Stop recording";
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.stop_clicked();
+                    }
+                }
+            }
+        }
+    }
+}

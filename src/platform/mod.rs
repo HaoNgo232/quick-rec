@@ -128,3 +128,8 @@ pub fn spawn_recording_border(
     imp::spawn_recording_border(x, y, width, height, ffmpeg_pid)
         .map(|_inner| BorderOverlayHandle { _inner })
 }
+
+/// Excludes a Slint window with the given title from screen capture (Windows-only; no-op on Linux).
+pub fn exclude_slint_window_from_capture(title: &str) {
+    imp::exclude_slint_window_from_capture(title);
+}

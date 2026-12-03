@@ -209,3 +209,5 @@ pub fn spawn_recording_border(
         .ok()?;
     Some(BorderOverlayInner { process })
 }
+
+pub fn exclude_slint_window_from_capture(_title: &str) {}

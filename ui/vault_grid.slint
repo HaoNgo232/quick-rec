@@ -132,7 +132,9 @@ export component VaultGrid inherits Rectangle {
         height: 100%;
 
         grid-container := Rectangle {
-            property <length> pad: 20px;
+            x: 0px;
+            y: 0px;
+            property <length> pad: 24px;
             property <length> gap: 14px;
             property <length> usable-width: Math.max(240px, root.width - pad * 2 - 8px);
             property <int> columns: Math.max(1, Math.floor((usable-width + gap) / 290px));

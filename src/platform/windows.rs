@@ -33,7 +33,7 @@ use windows_sys::Win32::System::Pipes::{
     PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, FindWindowW, GetMessageW,
     GetSystemMetrics, PostMessageW, PostQuitMessage, RegisterClassW, SetLayeredWindowAttributes,
     SetWindowDisplayAffinity, TranslateMessage, LWA_COLORKEY, MB_ICONASTERISK, MB_OK, MSG,
     SM_CXSCREEN, SM_CYSCREEN, WDA_EXCLUDEFROMCAPTURE, WM_CLOSE, WM_DESTROY, WM_PAINT,
@@ -442,4 +442,14 @@ pub fn spawn_recording_border(
         closed: closed_ref,
         thread: Some(thread),
     })
+}
+
+pub fn exclude_slint_window_from_capture(title: &str) {
+    let wide = to_wide_null(title);
+    unsafe {
+        let hwnd = FindWindowW(std::ptr::null(), wide.as_ptr());
+        if !hwnd.is_null() {
+            SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
+        }
+    }
 }
