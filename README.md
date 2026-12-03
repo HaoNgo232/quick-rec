@@ -1,73 +1,54 @@
 # quick-rec
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-Linux%20X11-orange.svg)](#)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20X11-orange.svg)](#)
 
-A minimal region screen recorder with a built-in History Vault for Linux (X11). Built with Tauri v2, Rust, and React.
+A minimal region and fullscreen screen recorder with a built-in Vault for Windows and Linux (X11), built with Pure Rust and Slint.
 
-When toggled, it prompts for a screen region, records video, and copies the resulting MP4 path directly to the clipboard upon completion. Recorded clips are indexed in a local SQLite vault with thumbnail previews and in-app playback.
+When triggered, it captures a selected Capture Region or the full screen, encodes H.264 MP4 video via `ffmpeg`, and hands off to Deskboard—copying the resulting Clip path directly to the clipboard with brief start/stop audio feedback. Recorded Clips are indexed in a local SQLite Vault with thumbnail previews, search, and in-app playback.
 
 ---
 
 ## Features
 
-- **Region capture**: Select any screen area using `slop` before recording begins.
-- **Immediate clipboard integration**: The absolute path to the output `.mp4` file is copied to the clipboard when recording stops.
-- **History Vault**: Local SQLite-backed database of past recordings with search, thumbnail previews, playback, and deletion.
-- **Visual boundary overlay**: Red bounding border frames the active recording area on-screen without being captured into the video stream.
-- **Live timer badge**: Small floating widget displaying duration with a stop button.
-- **Input pass-through**: The recorded area remains fully interactive during capture.
-- **Standard encoding**: Output is encoded in H.264 (`yuv420p`) for compatibility with web browsers, Slack, Discord, and Telegram.
-- **Daemon architecture**: Background daemon with Unix domain socket control and system tray integration.
-
----
-
-## Installation
-
-### Script installation
-
-Run the automated installer:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/HaoNgo232/quick-rec/main/install.sh | bash
-```
-
-The script verifies build dependencies, compiles the package if no pre-built package exists, installs the `.deb` package via `apt`, and configures the default Cinnamon shortcut if applicable.
-
-### Manual package installation
-
-If `dist/quick-rec_1.0.0_all.deb` is present:
-
-```bash
-sudo apt update
-sudo apt install -y ./dist/quick-rec_1.0.0_all.deb
-```
+- **Region & fullscreen capture**:
+  - **Windows**: Interactive Slint region-selection Overlay and `ffmpeg` (`gdigrab`) capture.
+  - **Linux (X11)**: Capture Region selection via `slop` and `ffmpeg` (`x11grab`) capture.
+- **Non-intrusive Overlay & Floating Control Pill**: Click-through red bounding Overlay frames the active Capture Region without appearing in the recorded Clip (`WDA_EXCLUDEFROMCAPTURE` on Windows, `X11_BYPASS_WM` on Linux). A compact Floating Control Pill displays the elapsed `MM:SS` timer and a Stop button (also excluded from capture on Windows).
+- **Immediate clipboard handoff (Deskboard)**: Copies the absolute `.mp4` path to the system clipboard on stop (`arboard` on Windows and Linux, with `xclip` support on Linux) and plays start/stop audio cues (`PlaySound` on Windows, `paplay` on Linux).
+- **Vault**: Local SQLite-backed catalog (`vault.db`) of recorded Clips with live search, thumbnail previews, in-app playback, path copying, and deletion.
+- **Global Hotkey Bindings & Settings**: Configurable Region and Fullscreen Hotkey Bindings via the in-app Settings modal (`settings.json`), with automatic fallback from `Win+Shift+R`/`F` (or `Super+Shift+R`/`F`) to `Ctrl+Shift+R`/`F` when the primary binding is reserved.
+- **Single-instance daemon & System Tray**: Background daemon controlled via Windows Named Pipe (`\\.\pipe\quick-rec-<user>`) or Linux Unix domain socket (`quick-rec-<uid>.sock`). System tray menu provides **Show Vault**, **Record Region**, **Record Fullscreen**, **Start on Windows Startup** (Windows) / **Launch at Startup** (Linux), and **Quit**, with active Hotkey Bindings shown in the tray tooltip.
+- **Standard encoding**: H.264 (`yuv420p`, `ultrafast`) MP4 output compatible with web browsers, Slack, Discord, and Telegram.
 
 ---
 
 ## Usage
 
-### Shortcuts
+### Hotkey Bindings
 
-| Action | Binding |
-|---|---|
-| Toggle recording (Start / Stop) | <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> |
-| Stop active recording | Click **Stop** on the floating badge or press the shortcut again |
-| Open History Vault | Click system tray icon or launch `quick-rec` from menu |
+| Action | Default Binding | Fallback |
+|---|---|---|
+| Toggle region Recording Session | <kbd>Win</kbd> / <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> |
+| Toggle fullscreen Recording Session | <kbd>Win</kbd> / <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd> | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd> |
+| Stop active Recording Session | Click **Stop** on the Floating Control Pill, click **Stop Recording** in the Vault, or press the active Hotkey Binding again | — |
+| Open Vault | Click the system tray icon, select **Show Vault**, or launch `quick-rec` | — |
 
-### Command Line Interface
+You can customize Hotkey Bindings in the **Settings** modal inside the Vault window.
 
-The application daemon listens on a local Unix domain socket (`quick-rec-<uid>.sock`). External tools and desktop keybindings can control the recorder directly:
+### Command Line Interface (Single-Instance Commands)
+
+Secondary invocations forward Single-Instance Commands to the running daemon over the Windows Named Pipe (`\\.\pipe\quick-rec-<user>`) or Linux Unix domain socket (`quick-rec-<uid>.sock`):
 
 ```bash
-# Toggle recording state (region selection -> record -> stop)
+# Toggle a region Recording Session (select Capture Region -> record -> stop)
 quick-rec --toggle
 
-# Focus or open the History Vault window
-quick-rec
+# Toggle a fullscreen Recording Session
+quick-rec --toggle-fullscreen
 
-# Stop recording immediately if active
-quick-rec --stop
+# Focus or open the Vault window
+quick-rec
 ```
 
 ---
@@ -76,41 +57,40 @@ quick-rec --stop
 
 ### Requirements
 
-- `bun` (1.0+)
-- `cargo` / `rustc` (1.75+)
-- Linux packages: `build-essential`, `ffmpeg`, `slop`, `xclip`, `libwebkit2gtk-4.1-dev`, `libappindicator3-dev`, `librsvg2-dev`
+- Rust toolchain (`cargo` and `rustc`)
+- `ffmpeg` available on `PATH`
+- **Windows**: MSVC build tools (for `windows-sys` and Slint)
+- **Linux (X11)**: `slop`, `xclip`, `paplay` (PulseAudio/PipeWire), and standard C/X11/Slint development libraries
 
-### Build process
+### Build & Verification
 
 ```bash
 # Clone repository
 git clone https://github.com/HaoNgo232/quick-rec.git
 cd quick-rec
 
-# Install dependencies and build release Debian package
-./build.sh
+# Typecheck
+cargo check --all-targets
+
+# Lint
+cargo clippy --all-targets -- -D warnings
+
+# Run tests
+cargo test
+
+# Build release binary
+cargo build --release
 ```
 
-The compiled package will be placed in `dist/quick-rec_1.0.0_all.deb`.
+The release binary is output to `target/release/quick-rec` on Linux or `target\release\quick-rec.exe` on Windows.
 
 ---
 
 ## Troubleshooting
 
-- **Wayland environments**: Currently, `quick-rec` targets X11 sessions (`x11grab` and `slop`). On Wayland systems, select an X11 / Xorg session at login.
-- **Video playback in Vault**: WebKitGTK requires HTTP byte-range support for MP4 playback. If videos fail to play, ensure GStreamer H.264 plugins are installed:
-  ```bash
-  sudo apt install -y gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav
-  ```
-- **Custom shortcut**: If <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> is reserved by another application, bind your preferred shortcut in desktop settings to run `quick-rec --toggle`.
-
----
-
-## Uninstallation
-
-```bash
-sudo apt remove quick-rec
-```
+- **Reserved Hotkey Bindings on Windows**: Windows may reserve <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> or <kbd>F</kbd>. When registration fails, `quick-rec` automatically falls back to <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> / <kbd>F</kbd>. You can also set custom bindings in the Settings modal.
+- **Wayland environments (Linux)**: `quick-rec` targets X11 sessions (`x11grab` and `slop`). On Wayland systems, select an X11 / Xorg session at login.
+- **`ffmpeg` not found**: Ensure `ffmpeg` is installed and accessible on your system `PATH`.
 
 ---
 
