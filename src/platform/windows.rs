@@ -13,7 +13,8 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use windows_sys::Win32::Foundation::{
-    CloseHandle, COLORREF, HANDLE, HWND, INVALID_HANDLE_VALUE, LPARAM, LRESULT, RECT, WPARAM,
+    CloseHandle, COLORREF, ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, HANDLE, HWND, INVALID_HANDLE_VALUE,
+    LPARAM, LRESULT, RECT, WPARAM,
 };
 use windows_sys::Win32::Graphics::Gdi::{
     BeginPaint, CreatePen, CreateSolidBrush, DeleteObject, EndPaint, FillRect, SelectObject,
@@ -31,6 +32,10 @@ use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Pipes::{
     ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE, PIPE_TYPE_BYTE,
     PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
+};
+use windows_sys::Win32::System::Registry::{
+    RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW,
+    HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SZ,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, FindWindowW, GetMessageW,
@@ -452,4 +457,93 @@ pub fn exclude_slint_window_from_capture(title: &str) {
             SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
         }
     }
+}
+
+const AUTOSTART_SUBKEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+const AUTOSTART_VALUE_NAME: &str = "QuickRec";
+
+pub fn is_autostart_enabled() -> bool {
+    let subkey = to_wide_null(AUTOSTART_SUBKEY);
+    let value_name = to_wide_null(AUTOSTART_VALUE_NAME);
+    unsafe {
+        let mut hkey: HKEY = std::ptr::null_mut();
+        if RegOpenKeyExW(HKEY_CURRENT_USER, subkey.as_ptr(), 0, KEY_READ, &mut hkey)
+            != ERROR_SUCCESS
+        {
+            return false;
+        }
+        let mut val_type: u32 = 0;
+        let mut data_len: u32 = 0;
+        let status = RegQueryValueExW(
+            hkey,
+            value_name.as_ptr(),
+            std::ptr::null_mut(),
+            &mut val_type,
+            std::ptr::null_mut(),
+            &mut data_len,
+        );
+        RegCloseKey(hkey);
+        status == ERROR_SUCCESS && val_type == REG_SZ && data_len > 2
+    }
+}
+
+pub fn set_autostart_enabled(enabled: bool) -> Result<()> {
+    let subkey = to_wide_null(AUTOSTART_SUBKEY);
+    let value_name = to_wide_null(AUTOSTART_VALUE_NAME);
+
+    if enabled {
+        let exe = std::env::current_exe().context("Failed to determine current executable path")?;
+        let quoted = format!("\"{}\"", exe.display());
+        let wide_val = to_wide_null(&quoted);
+        let byte_len = (wide_val.len() * std::mem::size_of::<u16>()) as u32;
+
+        unsafe {
+            let mut hkey: HKEY = std::ptr::null_mut();
+            let open_status = RegCreateKeyExW(
+                HKEY_CURRENT_USER,
+                subkey.as_ptr(),
+                0,
+                std::ptr::null(),
+                REG_OPTION_NON_VOLATILE,
+                KEY_WRITE,
+                std::ptr::null(),
+                &mut hkey,
+                std::ptr::null_mut(),
+            );
+            if open_status != ERROR_SUCCESS {
+                bail!("Failed to open Windows Run registry key (error {})", open_status);
+            }
+            let set_status = RegSetValueExW(
+                hkey,
+                value_name.as_ptr(),
+                0,
+                REG_SZ,
+                wide_val.as_ptr() as *const u8,
+                byte_len,
+            );
+            RegCloseKey(hkey);
+            if set_status != ERROR_SUCCESS {
+                bail!("Failed to write QuickRec autostart registry value (error {})", set_status);
+            }
+        }
+    } else {
+        unsafe {
+            let mut hkey: HKEY = std::ptr::null_mut();
+            let open_status =
+                RegOpenKeyExW(HKEY_CURRENT_USER, subkey.as_ptr(), 0, KEY_WRITE, &mut hkey);
+            if open_status == ERROR_FILE_NOT_FOUND {
+                return Ok(());
+            }
+            if open_status != ERROR_SUCCESS {
+                bail!("Failed to open Windows Run registry key (error {})", open_status);
+            }
+            let del_status = RegDeleteValueW(hkey, value_name.as_ptr());
+            RegCloseKey(hkey);
+            if del_status != ERROR_SUCCESS && del_status != ERROR_FILE_NOT_FOUND {
+                bail!("Failed to delete QuickRec autostart registry value (error {})", del_status);
+            }
+        }
+    }
+
+    Ok(())
 }

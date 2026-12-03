@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Mutex;
 use std::time::Duration;
-use tray_icon::menu::{Menu, MenuEvent, MenuItem};
+use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, TrayIconBuilder, TrayIconEvent};
 
 slint::include_modules!();
@@ -885,12 +885,31 @@ fn main() -> Result<()> {
     let item_show = MenuItem::new("Show Vault", true, None);
     let item_region = MenuItem::new("Record Region", true, None);
     let item_fullscreen = MenuItem::new("Record Fullscreen", true, None);
+    #[cfg(target_os = "windows")]
+    let autostart_label = "Start on Windows Startup";
+    #[cfg(not(target_os = "windows"))]
+    let autostart_label = "Launch at Startup";
+    let item_autostart = CheckMenuItem::new(
+        autostart_label,
+        true,
+        platform::is_autostart_enabled(),
+        None,
+    );
     let item_quit = MenuItem::new("Quit", true, None);
-    let _ = tray_menu.append_items(&[&item_show, &item_region, &item_fullscreen, &item_quit]);
+    let _ = tray_menu.append_items(&[
+        &item_show,
+        &item_region,
+        &item_fullscreen,
+        &PredefinedMenuItem::separator(),
+        &item_autostart,
+        &PredefinedMenuItem::separator(),
+        &item_quit,
+    ]);
 
     let show_id = item_show.id().clone();
     let region_id = item_region.id().clone();
     let fullscreen_id = item_fullscreen.id().clone();
+    let autostart_id = item_autostart.id().clone();
     let quit_id = item_quit.id().clone();
 
     let tray_tooltip = format!(
@@ -940,6 +959,12 @@ fn main() -> Result<()> {
                         trigger_toggle_region(&u, &ctrl_c, &nct, &ov);
                     } else if ev.id == fullscreen_id {
                         trigger_toggle_fullscreen(&u, &ctrl_c, &nct);
+                    } else if ev.id == autostart_id {
+                        let target = item_autostart.is_checked();
+                        if let Err(e) = platform::set_autostart_enabled(target) {
+                            eprintln!("Failed to update autostart setting: {e}");
+                            item_autostart.set_checked(!target);
+                        }
                     } else if ev.id == quit_id {
                         ctrl_c.commit_pending_delete();
                         let _ = slint::quit_event_loop();

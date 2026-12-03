@@ -211,3 +211,30 @@ pub fn spawn_recording_border(
 }
 
 pub fn exclude_slint_window_from_capture(_title: &str) {}
+
+fn autostart_desktop_path() -> Option<PathBuf> {
+    dirs::config_dir().map(|d| d.join("autostart").join("quick-rec.desktop"))
+}
+
+pub fn is_autostart_enabled() -> bool {
+    autostart_desktop_path().is_some_and(|p| p.exists())
+}
+
+pub fn set_autostart_enabled(enabled: bool) -> Result<()> {
+    let path = autostart_desktop_path().context("Could not determine config directory")?;
+    if enabled {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)
+                .context("Failed to create ~/.config/autostart directory")?;
+        }
+        let exe = std::env::current_exe().context("Failed to determine current executable path")?;
+        let entry = format!(
+            "[Desktop Entry]\nType=Application\nName=Quick Rec\nExec=\"{}\"\nHidden=false\nNoDisplay=false\nX-GNOME-Autostart-enabled=true\n",
+            exe.display()
+        );
+        std::fs::write(&path, entry).context("Failed to write autostart desktop entry")?;
+    } else if path.exists() {
+        std::fs::remove_file(&path).context("Failed to remove autostart desktop entry")?;
+    }
+    Ok(())
+}

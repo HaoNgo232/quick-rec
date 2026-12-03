@@ -133,3 +133,13 @@ pub fn spawn_recording_border(
 pub fn exclude_slint_window_from_capture(title: &str) {
     imp::exclude_slint_window_from_capture(title);
 }
+
+/// Returns whether launch-at-startup is currently enabled for the current user.
+pub fn is_autostart_enabled() -> bool {
+    imp::is_autostart_enabled()
+}
+
+/// Enables or disables launch-at-startup for the current user.
+pub fn set_autostart_enabled(enabled: bool) -> Result<()> {
+    imp::set_autostart_enabled(enabled)
+}
