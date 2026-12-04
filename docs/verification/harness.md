@@ -4,11 +4,11 @@
 
 | Surface / Flow | Status | Current / Planned Check | Gap / Manual QA Risk |
 |---|---|---|---|
-| Rust types, lints, Slint UI compile | Automated (Planned) | `cargo check --all-targets`, `cargo clippy --all-targets -- -D warnings` | None once wired |
-| Vault SQLite & thumbnail logic | Automated (Existing) | `cargo test` (`vault` unit tests) | None |
-| Settings persistence & Hotkey fallback | Automated (Planned) | `cargo test` (`settings` unit tests) | OS-level global hotkey conflict requires live desktop check |
-| Single-Instance Named Pipe | Automated (Planned) | `cargo test` (Windows Named Pipe round-trip test) | None |
-| FFmpeg graceful `stdin` stop (MP4 validity) | Automated (Planned) | Integration test spawning `ffmpeg` testsrc + `stdin ("q")` + `ffprobe` | None |
+| Rust types, lints, Slint UI compile | Automated (Existing) | `cargo check --all-targets`, `cargo clippy --all-targets -- -D warnings` | None |
+| Vault SQLite & thumbnail logic | Automated (Existing) | `cargo test` (`vault` unit tests, `tests/backend_regression.rs`) | None |
+| Settings persistence & Hotkey fallback | Automated (Existing) | `cargo test` (`settings` unit tests, `tests/backend_regression.rs`) | OS-level global hotkey conflict requires live desktop check |
+| Single-Instance Named Pipe | Automated (Existing) | `cargo test` (`tests/windows_single_instance_pipe.rs` round-trip) | None |
+| FFmpeg graceful `stdin` stop (MP4 validity) | Automated (Existing) | `cargo test` (`tests/recording_graceful_stop.rs`: `ffmpeg` testsrc + `q` + `ffprobe`) | None |
 | Capture Region Overlay mouse drag & `WDA_EXCLUDEFROMCAPTURE` | Manual QA | — | Requires live Windows desktop session to verify visual exclusion and drag UX |
 | In-app Preview Modal frame playback | Manual QA + Build | `cargo check` + live launch | Smoothness/audio-free playback verified visually by human or evaluator |
 

@@ -13,8 +13,8 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use windows_sys::Win32::Foundation::{
-    CloseHandle, COLORREF, ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, HANDLE, HWND, INVALID_HANDLE_VALUE,
-    LPARAM, LRESULT, RECT, WPARAM,
+    CloseHandle, COLORREF, ERROR_FILE_NOT_FOUND, ERROR_NO_DATA, ERROR_PIPE_CONNECTED, ERROR_SUCCESS,
+    GetLastError, HANDLE, HWND, INVALID_HANDLE_VALUE, LPARAM, LRESULT, RECT, WPARAM,
 };
 use windows_sys::Win32::Graphics::Gdi::{
     BeginPaint, CreatePen, CreateSolidBrush, DeleteObject, EndPaint, FillRect, SelectObject,
@@ -53,6 +53,9 @@ fn to_wide_null(s: &str) -> Vec<u16> {
 }
 
 fn pipe_name() -> String {
+    if let Ok(name) = std::env::var("QUICK_REC_PIPE_NAME") {
+        return name;
+    }
     let user = std::env::var("USERNAME").unwrap_or_else(|_| "user".to_string());
     let sanitized: String = user
         .chars()
@@ -140,7 +143,13 @@ where
         let mut current_pipe = initial_raw as HANDLE;
         loop {
             let connected = unsafe { ConnectNamedPipe(current_pipe, std::ptr::null_mut()) };
-            if connected != 0 {
+            // A client may connect (and even close) between CreateNamedPipe and
+            // ConnectNamedPipe; then it reports ERROR_PIPE_CONNECTED or ERROR_NO_DATA,
+            // but any bytes it wrote are still buffered and readable.
+            let last_err = unsafe { GetLastError() };
+            let connected =
+                connected != 0 || matches!(last_err, ERROR_PIPE_CONNECTED | ERROR_NO_DATA);
+            if connected {
                 let mut buf = [0u8; 64];
                 let mut read_bytes: u32 = 0;
                 let ok = unsafe {
