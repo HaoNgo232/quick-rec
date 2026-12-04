@@ -11,6 +11,7 @@ A live UX audit of Quick Rec on Windows revealed five user-facing issues:
 3. **Silent failure on empty Recording Sessions:** When a Recording Session produces a `0 B` output file, the application still indexes it as a Clip in the Vault, places the empty file's path on the Deskboard, and displays a false-positive `"Recording saved & path copied"` toast.
 4. **Linux Hotkey Binding terminology on Windows:** The Windows UI displays `Super+Shift+F` and `Super+Shift+R` in the header and Settings modal instead of Windows-native terminology (`Win` or `Ctrl+Shift+...`).
 5. **Undersized Recording Session pill target and high-friction inputs:** The floating Recording Session status pill's `Stop` button is only `24px` tall, Clip card icon buttons lack hover/focus tooltips, and Settings requires manually typing Hotkey Binding strings instead of pressing a key combination.
+6. **Opaque black Capture Region Overlay on Windows:** Triggering region capture displays an opaque solid black fullscreen Overlay instead of showing the desktop underneath, preventing the user from seeing what they are framing when dragging a Capture Region.
 
 ## Solution
 
@@ -21,6 +22,7 @@ Deliver a cohesive set of UX, accessibility, and reliability improvements across
 - Guard Recording Session finalization so `0 B` outputs are rejected, cleaned up, and surfaced as an error toast rather than saved to the Vault.
 - Localize Hotkey Binding defaults, examples, and labels to match Windows conventions on Windows builds.
 - Increase the Recording Session pill `Stop` target height, add hover/focus tooltips to icon-only Clip actions, and support direct key-combination capture in Settings.
+- Capture a desktop backdrop image before showing the Capture Region Overlay on Windows so the underlying screen remains clearly visible beneath the dimmed scrim regardless of GPU driver transparency support.
 
 ## User Stories
 
@@ -35,6 +37,7 @@ Deliver a cohesive set of UX, accessibility, and reliability improvements across
 9. As a user ending an active Recording Session, I want the floating Recording Session pill's `Stop` button to have a taller, easier-to-hit click target, so that I can stop recording quickly without misclicking.
 10. As a user configuring Hotkey Bindings in Settings, I want to press my desired key combination directly into the input field rather than typing shortcut syntax by hand, so that I cannot make formatting mistakes.
 11. As a Vault user hovering or focusing icon-only Clip actions (`Open`, `Delete`), I want a clear tooltip explaining each action, so that I do not have to guess what the icons do.
+12. As a Windows user initiating a Capture Region Recording Session, I want the desktop and open windows to remain visible beneath the dimmed Overlay, so that I can accurately frame the exact region I want to record.
 
 ## Implementation Decisions
 
@@ -44,6 +47,7 @@ Deliver a cohesive set of UX, accessibility, and reliability improvements across
 - **Empty Recording Guard:** Validate finalized Recording Session output (`file_size > 0`) before inserting into the Vault or invoking Deskboard handoff. On `0 B` output, remove the empty file and emit an error toast.
 - **Platform Hotkey Presentation:** Conditionally present Windows-friendly modifier names (`Win` instead of `Super`, or `Ctrl+Shift+R` / `Ctrl+Shift+F` defaults on Windows) while preserving internal `global-hotkey` parsing compatibility.
 - **Pill Ergonomics & Direct Hotkey Capture:** Enlarge the Recording Session pill height and `Stop` button hit area. Add key-press capture handling in the Settings Hotkey Binding inputs alongside clear hover/focus tooltips on Clip card icon buttons.
+- **Capture Region Overlay Visibility on Windows:** Capture a primary-screen snapshot prior to displaying the fullscreen Capture Region Overlay and render it behind the semi-transparent scrim, avoiding reliance on OpenGL/WGL per-pixel window transparency on Windows.
 
 ## Testing Decisions
 
