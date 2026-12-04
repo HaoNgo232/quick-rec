@@ -2,11 +2,6 @@
 build/
 dist/
 *.deb
-src-tauri/target/
-
-# Node & Frontend
-node_modules/
-bun.lock
 
 # Cache & Temporary
 *.pyc

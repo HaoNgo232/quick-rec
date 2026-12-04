@@ -19,9 +19,6 @@ DEB_FILE="${DIR}/dist/quick-rec_${VERSION}_all.deb"
 if [ ! -f "$DEB_FILE" ]; then
     echo "==> Package not found, building from source..."
     MISSING_DEPS=()
-    if ! command -v bun >/dev/null 2>&1; then
-        MISSING_DEPS+=("bun (https://bun.sh)")
-    fi
     if ! command -v cargo >/dev/null 2>&1; then
         MISSING_DEPS+=("cargo / rust (https://rustup.rs)")
     fi

@@ -4,25 +4,30 @@ Operating guide for autonomous AI agents working in `quick-rec`.
 
 ## Project Overview
 
-Quick Rec is a minimal, fast region screen recorder with a built-in History Vault for Linux (X11) built with Tauri v2, Rust, and React (TypeScript + Tailwind CSS).
+Quick Rec is a minimal, fast region and fullscreen screen recorder with a built-in Vault, for Windows and Linux (X11). It is a single Pure Rust + Slint native binary: no Tauri, no WebView, no Node/React frontend.
 
 ## Invariants & Guardrails
 
 - **Language**: All user-facing UI copy, tooltips, modal dialogs, code comments, and commit messages must be strictly in **English**.
-- **WebKitGTK MP4 Playback**: WebKitGTK GStreamer requires HTTP 206 Partial Content for MP4 playback, which fails on custom `asset://` protocols. Video playback in UI must fetch raw bytes via `get_video_data` IPC and instantiate an in-memory blob URL (`URL.createObjectURL(new Blob([bytes], { type: "video/mp4" }))`).
-- **WebKitGTK Font Rendering**: Avoid transparent backgrounds on dynamically toggled buttons. Use solid classes (`bg-red-600`, `bg-zinc-800`), `relative isolate`, and unique React `key` props on dynamic text spans to prevent glyph ghosting.
-- **Audio & Visual Feedback**: Recording starts and stops with audio chimes (`paplay`). The red border overlay uses `X11_BYPASS_WM` for click-through support and never leaks into the output video. Do not introduce intrusive desktop popup notifications.
-- **Single Instance Control**: The background daemon communicates via a Unix domain socket at runtime (`quick-rec-<uid>.sock`). Invoking `quick-rec` sends `show\n` to restore the Vault window; `quick-rec --toggle` sends `toggle\n`.
+- **Slint UI**: All UI lives in `ui/*.slint` and is compiled by `build.rs` via `slint-build`. Do not introduce a web view, JavaScript runtime, or Node frontend.
+- **Platform Seam**: Every OS-specific operation (clipboard, open/reveal, audio chimes, region selection, capture, overlay, single-instance transport) goes through `src/platform/mod.rs`, with `windows.rs` and `linux.rs` implementations. Never call OS APIs directly from `main.rs` or UI code.
+- **Linux X11 Backward Compatibility**: Linux keeps `slop`, `x11grab`, `SIGINT` stop, `paplay`, `xclip`, the Python GTK overlay (`scripts/quick-rec-overlay`), and Unix domain sockets. Windows additions must not regress Linux.
+- **Graceful FFmpeg Stop**: An active Recording Session is stopped by writing `q\n` to `ffmpeg` piped `stdin` on Windows (or `SIGINT` on Linux) and waiting for exit, so the MP4 `moov` atom is finalized. Never force-kill an active session except through the explicit cancel path. Covered by `tests/recording_graceful_stop.rs`.
+- **Overlay Exclusion**: The recording border Overlay is click-through and always-on-top and must never appear in the captured Clip: `WDA_EXCLUDEFROMCAPTURE` on Windows, `X11_BYPASS_WM` on Linux.
+- **Audio & Visual Feedback**: Start/stop chimes via `PlaySoundW` (`MessageBeep` fallback) on Windows and `paplay` on Linux. Do not introduce intrusive desktop popup notifications.
+- **Single Instance Control**: Secondary invocations forward `show`, `toggle`, or `toggle-fullscreen` to the running instance over a Windows Named Pipe (`\\.\pipe\quick-rec-<user>`) or a Linux Unix domain socket (`quick-rec-<uid>.sock`). Closing the Vault hides it to the tray.
 
-## Architecture & Platform Seams
+## Architecture
 
-- **Frontend (`src/`)**: React 18 + Vite + Tailwind CSS. Single unified `VaultContext` coordinates recordings state, search queries, IPC invocations, and live event listeners (`recordings-updated`, `recording-status-changed`).
-- **Backend (`src-tauri/src/`)**:
-  - `main.rs`: Tauri application lifecycle, global shortcut (`Super+Shift+R`), system tray, and single-instance socket listener.
-  - `recorder.rs`: Region selection via `slop`, ffmpeg invocation (`x11grab`, `libx264`, `yuv420p`, `ultrafast`), overlay process lifecycle.
-  - `vault.rs`: SQLite database (`vault.db`), thumbnail generation via ffmpeg, record querying, and physical file deletion (`clear_all`).
-  - `deskboard.rs`: Clipboard path propagation (`xclip` and `arboard`) and audio feedback (`paplay`).
-- **Cross-Platform Roadmap**: Windows support issues (#2 - #6) use a compile-time platform seam behind `platform::*` preserving Linux X11 100% backward compatibility.
+- `src/main.rs`: Slint application lifecycle, App Controller wiring, global Hotkey Bindings, system tray, and single-instance listener.
+- `src/lib.rs`: Library surface used by integration tests.
+- `src/vault.rs`: SQLite catalog (`vault.db`), thumbnail generation, listing/search, deletion, and `clear_all`.
+- `src/settings.rs`: JSON settings persistence and Hotkey Binding defaults/fallback.
+- `src/recorder.rs`: Recording Session lifecycle and Capture Region normalization (even dimensions).
+- `src/preview.rs`: In-app Clip preview by streaming `ffmpeg` raw RGBA frames into `slint::Image`.
+- `src/deskboard.rs`: Clipboard path handoff and audio feedback.
+- `src/platform/`: Compile-time seam (`windows.rs`, `linux.rs`).
+- `ui/`: Slint components (`app`, `header`, `vault_grid`, `clip_card`, `preview_modal`, `settings_modal`, `region_overlay`, `recording_pill`, `toast`, `theme`, `types`, `icons`).
 
 ## Verification & Build Workflows
 
@@ -34,7 +39,7 @@ Quick Rec is a minimal, fast region screen recorder with a built-in History Vaul
   ```bash
   cargo clippy --all-targets -- -D warnings
   ```
-- **Backend Unit Tests**:
+- **Tests**:
   ```bash
   cargo test
   ```
@@ -42,6 +47,8 @@ Quick Rec is a minimal, fast region screen recorder with a built-in History Vaul
   ```bash
   cargo build --release
   ```
+
+The verification harness, trust layers, and red-before-green protocol are documented in `docs/verification/harness.md`.
 
 ## Definition of Done
 
@@ -60,4 +67,3 @@ Local markdown files under `.scratch/<feature-slug>/`. See `docs/agents/issue-tr
 ### Domain docs
 
 Single-context (`GLOSSARY.md` and `docs/adr/` at the repo root). See `docs/agents/domain.md`.
-

@@ -6,15 +6,8 @@ VERSION="1.0.0"
 PKG_DIR="${DIR}/build/quick-rec_${VERSION}_all"
 DIST_DIR="${DIR}/dist"
 
-# Ensure frontend dependencies are installed
-if [ ! -d "${DIR}/node_modules" ] || [ ! -f "${DIR}/node_modules/.bin/tauri" ]; then
-    echo "==> Installing frontend dependencies with Bun..."
-    (cd "${DIR}" && bun install)
-fi
-
-echo "==> Building Frontend & Tauri Release Binary with Tauri CLI..."
-(cd "${DIR}" && bun run tauri build --no-bundle)
-
+echo "==> Building Pure Rust + Slint release binary..."
+(cd "${DIR}" && cargo build --release)
 echo "==> Packaging quick-rec version ${VERSION}..."
 rm -rf "${PKG_DIR}"
 mkdir -p "${PKG_DIR}/DEBIAN"
@@ -27,7 +20,7 @@ mkdir -p "${DIST_DIR}"
 # Copy files
 cp "${DIR}/debian/control" "${PKG_DIR}/DEBIAN/"
 cp "${DIR}/debian/postinst" "${PKG_DIR}/DEBIAN/"
-cp "${DIR}/src-tauri/target/release/quick-rec" "${PKG_DIR}/usr/bin/"
+cp "${DIR}/target/release/quick-rec" "${PKG_DIR}/usr/bin/"
 strip "${PKG_DIR}/usr/bin/quick-rec" || true
 cp "${DIR}/scripts/quick-rec-overlay" "${PKG_DIR}/usr/bin/" || true
 cp "${DIR}/data/quick-rec.desktop" "${PKG_DIR}/usr/share/applications/"
