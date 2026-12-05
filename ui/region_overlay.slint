@@ -18,7 +18,7 @@ export component RegionOverlayWindow inherits Window {
     preferred-width: root.screen_width;
     preferred-height: root.screen_height;
 
-    property <bool> is_dragging: false;
+    in-out property <bool> is_dragging: false;
     property <length> start_x: 0px;
     property <length> start_y: 0px;
     property <length> current_x: 0px;
@@ -38,11 +38,11 @@ export component RegionOverlayWindow inherits Window {
         image-fit: fill;
     }
 
-    // Semi-transparent scrim so mouse events are captured across the full screen
+    // Ultra-light transparent scrim so mouse events are captured without darkening the screen
     Rectangle {
         width: 100%;
         height: 100%;
-        background: #00000044;
+        background: #0000000d;
     }
 
     // Instruction pill at top center

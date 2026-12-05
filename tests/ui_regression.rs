@@ -669,3 +669,87 @@ fn test_theme_hardcoded_red_accents() {
         "Expected Theme red accent tokens in ui/header.slint"
     );
 }
+
+#[test]
+fn test_region_overlay_reuse_resets_backdrop_and_drag_state() {
+    init_headless();
+    let overlay = RegionOverlayWindow::new().expect("RegionOverlayWindow::new() failed");
+    overlay.window().set_size(LogicalSize::new(800.0, 600.0));
+
+    let bytes = vec![255u8; 2 * 2 * 4];
+    let buf = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&bytes, 2, 2);
+    overlay.set_backdrop(Image::from_rgba8(buf));
+    assert_eq!(overlay.get_backdrop().size().width, 2);
+
+    overlay.set_is_dragging(true);
+    assert!(overlay.get_is_dragging());
+
+    // Simulate reuse reset when a subsequent capture fails or starts fresh.
+    overlay.set_backdrop(Image::default());
+    overlay.set_is_dragging(false);
+    assert_eq!(overlay.get_backdrop().size().width, 0);
+    assert!(!overlay.get_is_dragging());
+}
+
+#[test]
+fn test_windows_vault_hide_for_capture_wiring() {
+    // Headless MinimalSoftwareWindow has no Win32 HWND or DWM compositor, so
+    // live pixel/DWM ghosting is covered by `windows::tests::test_find_own_window_and_disable_transitions`
+    // plus this wiring guard against known regressions.
+    let main_src = std::fs::read_to_string("src/main.rs").expect("Failed to read src/main.rs");
+    let win_src = std::fs::read_to_string("src/platform/windows.rs")
+        .expect("Failed to read src/platform/windows.rs");
+
+    // 1. `disable_window_transitions("Quick Rec")` before `run_event_loop_until_quit()`
+    //    is a no-op because winit creates the HWND inside the event loop.
+    let main_tail = main_src
+        .rsplit("fn main()")
+        .next()
+        .expect("main() present");
+    let loop_idx = main_tail
+        .find("slint::run_event_loop_until_quit()")
+        .expect("run_event_loop_until_quit present");
+    let pre_loop = &main_tail[..loop_idx];
+    let event_timer_idx = pre_loop.find("event_timer.start(").expect("event_timer present");
+    let after_ui_show = &pre_loop[pre_loop.find("ui.show()?").expect("ui.show present")..];
+    assert!(
+        !after_ui_show.contains("disable_window_transitions(\"Quick Rec\")"),
+        "disable_window_transitions(\"Quick Rec\") must not be called between ui.show()? and run_event_loop_until_quit()"
+    );
+    assert!(
+        pre_loop[event_timer_idx..].contains("disable_window_transitions(\"Quick Rec\")"),
+        "event_timer must apply disable_window_transitions(\"Quick Rec\") inside the event loop"
+    );
+
+    // 2. `trigger_toggle_region` must disable transitions, hide, and flush DWM
+    //    before capturing the desktop backdrop, and reset backdrop on failure.
+    let region_fn_start = main_src
+        .find("fn trigger_toggle_region(")
+        .expect("trigger_toggle_region present");
+    let region_fn_end = main_src
+        .find("fn trigger_toggle_fullscreen(")
+        .expect("trigger_toggle_fullscreen present");
+    let region_fn = &main_src[region_fn_start..region_fn_end];
+    let hide_idx = region_fn.find("ui.hide()").expect("ui.hide() present");
+    let flush_idx = region_fn
+        .find("platform::flush_compositor()")
+        .expect("flush_compositor() present");
+    let capture_idx = region_fn
+        .find("capture_primary_screenshot_into")
+        .expect("capture_primary_screenshot_into present");
+    assert!(
+        hide_idx < flush_idx && flush_idx < capture_idx,
+        "Expected ui.hide() -> flush_compositor() -> capture_primary_screenshot_into ordering"
+    );
+    assert!(
+        region_fn.contains("overlay.set_backdrop(captured.unwrap_or_default())"),
+        "Expected stale backdrop clearing when capture fails"
+    );
+
+    // 3. Guard against cloaking/affinity toggling on Vault, which leaves a white
+    //    DWM ghost rectangle during subsequent screen recording.
+    assert!(
+        !win_src.contains("DWMWA_CLOAK") && !win_src.contains("WDA_NONE"),
+        "Do not cloak or toggle display affinity on the Vault window across hide/show"
+    );
+}

@@ -101,17 +101,36 @@ pub fn primary_screen_size() -> (u32, u32) {
     imp::primary_screen_size()
 }
 
-/// Captures the primary screen as RGBA8 pixels for the region overlay backdrop.
-/// Returns `(width, height, rgba)` on success, or `None` if capture fails
-/// (the overlay then falls back to a plain dimmed scrim).
-/// Non-Windows builds always return `None`; Linux uses its native picker.
+/// Disables DWM hide/show transition animations on the named window on Windows.
+/// Returns `true` if the window was found and updated.
 #[cfg(target_os = "windows")]
-pub fn capture_primary_screenshot() -> Option<(u32, u32, Vec<u8>)> {
-    imp::capture_primary_screenshot()
+pub fn disable_window_transitions(window_title: &str) -> bool {
+    imp::disable_window_transitions(window_title)
 }
 
 #[cfg(not(target_os = "windows"))]
-pub fn capture_primary_screenshot() -> Option<(u32, u32, Vec<u8>)> {
+pub fn disable_window_transitions(_window_title: &str) -> bool {
+    false
+}
+
+/// Flushes DWM compositor frames after hiding a window on Windows.
+#[cfg(target_os = "windows")]
+pub fn flush_compositor() {
+    imp::flush_compositor()
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn flush_compositor() {}
+
+/// Captures the primary screen as RGBA8 pixels directly into `rgba_out`.
+/// Returns `Some((width, height))` on success, or `None` if capture fails.
+#[cfg(target_os = "windows")]
+pub fn capture_primary_screenshot_into(rgba_out: &mut [u8]) -> Option<(u32, u32)> {
+    imp::capture_primary_screenshot_into(rgba_out)
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn capture_primary_screenshot_into(_rgba_out: &mut [u8]) -> Option<(u32, u32)> {
     None
 }
 

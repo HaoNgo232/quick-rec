@@ -13,8 +13,11 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use windows_sys::Win32::Foundation::{
-    CloseHandle, COLORREF, ERROR_FILE_NOT_FOUND, ERROR_NO_DATA, ERROR_PIPE_CONNECTED, ERROR_SUCCESS,
-    GetLastError, HANDLE, HWND, INVALID_HANDLE_VALUE, LPARAM, LRESULT, RECT, WPARAM,
+    BOOL, CloseHandle, COLORREF, ERROR_FILE_NOT_FOUND, ERROR_NO_DATA, ERROR_PIPE_CONNECTED,
+    ERROR_SUCCESS, GetLastError, HANDLE, HWND, INVALID_HANDLE_VALUE, LPARAM, LRESULT, RECT, WPARAM,
+};
+use windows_sys::Win32::Graphics::Dwm::{
+    DwmFlush, DwmSetWindowAttribute, DWMWA_TRANSITIONS_FORCEDISABLED,
 };
 use windows_sys::Win32::Graphics::Gdi::{
     BeginPaint, CreatePen, CreateSolidBrush, DeleteObject, EndPaint, FillRect, SelectObject,
@@ -37,13 +40,15 @@ use windows_sys::Win32::System::Registry::{
     RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW,
     HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SZ,
 };
+use windows_sys::Win32::System::Threading::GetCurrentProcessId;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, FindWindowW, GetMessageW,
-    GetSystemMetrics, PostMessageW, PostQuitMessage, RegisterClassW, SetLayeredWindowAttributes,
-    SetWindowDisplayAffinity, TranslateMessage, LWA_COLORKEY, MB_ICONASTERISK, MB_OK, MSG,
-    SM_CXSCREEN, SM_CYSCREEN, WDA_EXCLUDEFROMCAPTURE, WM_CLOSE, WM_DESTROY, WM_PAINT,
-    WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
-    WS_EX_TRANSPARENT, WS_POPUP, WS_VISIBLE,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, EnumWindows, FindWindowW,
+    GetMessageW, GetSystemMetrics, GetWindowTextLengthW, GetWindowTextW,
+    GetWindowThreadProcessId, PostMessageW, PostQuitMessage, RegisterClassW,
+    SetLayeredWindowAttributes, SetWindowDisplayAffinity, TranslateMessage, LWA_COLORKEY,
+    MB_ICONASTERISK, MB_OK, MSG, SM_CXSCREEN, SM_CYSCREEN, WDA_EXCLUDEFROMCAPTURE,
+    WM_CLOSE, WM_DESTROY, WM_PAINT, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP, WS_VISIBLE,
 };
 
 const CREATE_NO_WINDOW: u32 = 0x08000000;
@@ -557,11 +562,83 @@ pub fn set_autostart_enabled(enabled: bool) -> Result<()> {
     Ok(())
 }
 
-/// Captures the primary screen as RGBA8 pixels for the region overlay backdrop.
-/// Returns `(width, height, rgba)` on success, or `None` if capture fails
-/// (the caller then shows the overlay without a backdrop).
-/// Uses GDI `BitBlt` + `GetDIBits` so no extra dependencies are needed.
-pub fn capture_primary_screenshot() -> Option<(u32, u32, Vec<u8>)> {
+/// Finds a top-level window owned by the current process whose exact title
+/// matches `window_title`. Scoping to `GetCurrentProcessId()` avoids colliding
+/// with unrelated Explorer folders or browser tabs that share the same title.
+fn find_own_window(window_title: &str) -> Option<HWND> {
+    struct Search {
+        pid: u32,
+        target: Vec<u16>,
+        found: HWND,
+    }
+
+    unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        let state = &mut *(lparam as *mut Search);
+        let mut win_pid: u32 = 0;
+        GetWindowThreadProcessId(hwnd, &mut win_pid);
+        if win_pid != state.pid {
+            return 1;
+        }
+        let len = GetWindowTextLengthW(hwnd);
+        if len < 0 || (len as usize) + 1 != state.target.len() {
+            return 1;
+        }
+        let mut buf = vec![0u16; len as usize + 1];
+        let copied = GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32);
+        if copied >= 0 && (copied as usize) + 1 == state.target.len() && buf == state.target {
+            state.found = hwnd;
+            return 0;
+        }
+        1
+    }
+
+    let mut state = Search {
+        pid: unsafe { GetCurrentProcessId() },
+        target: to_wide_null(window_title),
+        found: std::ptr::null_mut(),
+    };
+    unsafe {
+        EnumWindows(Some(enum_proc), &mut state as *mut Search as LPARAM);
+    }
+    if state.found.is_null() {
+        None
+    } else {
+        Some(state.found)
+    }
+}
+
+/// Disables DWM hide/show transition animations on the named window owned by
+/// this process so `hide()` completes without a ~150ms fade-out animation.
+/// Returns `true` if a matching window for this process was found.
+pub fn disable_window_transitions(window_title: &str) -> bool {
+    let Some(hwnd) = find_own_window(window_title) else {
+        return false;
+    };
+    let disable: i32 = 1;
+    unsafe {
+        DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_TRANSITIONS_FORCEDISABLED as u32,
+            &disable as *const i32 as *const _,
+            std::mem::size_of::<i32>() as u32,
+        ) == 0
+    }
+}
+
+/// Flushes three DWM compositor frames (~18–50ms depending on refresh rate)
+/// after hiding a window so a subsequent screenshot does not capture a stale frame.
+pub fn flush_compositor() {
+    unsafe {
+        let _ = DwmFlush();
+        let _ = DwmFlush();
+        let _ = DwmFlush();
+    }
+}
+
+/// Captures the primary screen as RGBA8 pixels directly into `rgba_out`.
+/// `rgba_out` must have length `>= w * h * 4` for the current primary screen.
+/// Returns `Some((width, height))` on success, or `None` if capture fails.
+pub fn capture_primary_screenshot_into(rgba_out: &mut [u8]) -> Option<(u32, u32)> {
     use windows_sys::Win32::Graphics::Gdi::{
         BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC,
         GetDIBits, ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
@@ -569,7 +646,8 @@ pub fn capture_primary_screenshot() -> Option<(u32, u32, Vec<u8>)> {
     };
 
     let (w, h) = primary_screen_size();
-    if w == 0 || h == 0 {
+    let needed = (w as usize).checked_mul(h as usize)?.checked_mul(4)?;
+    if w == 0 || h == 0 || rgba_out.len() < needed {
         return None;
     }
     unsafe {
@@ -613,13 +691,12 @@ pub fn capture_primary_screenshot() -> Option<(u32, u32, Vec<u8>)> {
             bmi.bmiHeader.biPlanes = 1;
             bmi.bmiHeader.biBitCount = 32;
             bmi.bmiHeader.biCompression = BI_RGB;
-            let mut bgra = vec![0u8; (w as usize) * (h as usize) * 4];
             let lines = GetDIBits(
                 mem_dc,
                 bmp,
                 0,
                 h,
-                bgra.as_mut_ptr() as *mut _,
+                rgba_out.as_mut_ptr() as *mut _,
                 &mut bmi,
                 DIB_RGB_COLORS,
             );
@@ -627,10 +704,10 @@ pub fn capture_primary_screenshot() -> Option<(u32, u32, Vec<u8>)> {
                 None
             } else {
                 // DIB pixels are BGRA; swap to RGBA in place for Slint.
-                for px in bgra.chunks_exact_mut(4) {
+                for px in rgba_out[..needed].chunks_exact_mut(4) {
                     px.swap(0, 2);
                 }
-                Some((w, h, bgra))
+                Some((w, h))
             }
         };
 
@@ -638,5 +715,78 @@ pub fn capture_primary_screenshot() -> Option<(u32, u32, Vec<u8>)> {
         DeleteDC(mem_dc);
         ReleaseDC(std::ptr::null_mut(), screen_dc);
         result
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        IsWindowVisible, ShowWindow, SW_HIDE, SW_SHOW,
+    };
+
+    unsafe extern "system" fn test_wnd_proc(
+        hwnd: HWND,
+        msg: u32,
+        wparam: WPARAM,
+        lparam: LPARAM,
+    ) -> LRESULT {
+        DefWindowProcW(hwnd, msg, wparam, lparam)
+    }
+
+    fn create_test_window(title: &str) -> HWND {
+        let class_name = to_wide_null(&format!("QuickRecTestClass_{}", std::process::id()));
+        let title_w = to_wide_null(title);
+        unsafe {
+            let hinstance = GetModuleHandleW(std::ptr::null());
+            let wc = WNDCLASSW {
+                lpfnWndProc: Some(test_wnd_proc),
+                hInstance: hinstance,
+                lpszClassName: class_name.as_ptr(),
+                ..std::mem::zeroed()
+            };
+            let _ = RegisterClassW(&wc);
+            CreateWindowExW(
+                WS_EX_TOOLWINDOW,
+                class_name.as_ptr(),
+                title_w.as_ptr(),
+                WS_POPUP,
+                0,
+                0,
+                64,
+                64,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                hinstance,
+                std::ptr::null(),
+            )
+        }
+    }
+
+    #[test]
+    fn test_find_own_window_and_disable_transitions() {
+        let title = format!("QuickRecHideTest_{}", std::process::id());
+        let hwnd = create_test_window(&title);
+        assert!(!hwnd.is_null(), "CreateWindowExW failed");
+
+        assert_eq!(find_own_window(&format!("{title}_missing")), None);
+        assert!(!disable_window_transitions(&format!("{title}_missing")));
+        assert_eq!(find_own_window(&title), Some(hwnd));
+
+        unsafe {
+            ShowWindow(hwnd, SW_SHOW);
+            assert_ne!(IsWindowVisible(hwnd), 0);
+            assert!(
+                disable_window_transitions(&title),
+                "disable_window_transitions should find own window and succeed"
+            );
+
+            ShowWindow(hwnd, SW_HIDE);
+            assert_eq!(IsWindowVisible(hwnd), 0);
+            ShowWindow(hwnd, SW_SHOW);
+            assert_ne!(IsWindowVisible(hwnd), 0);
+
+            DestroyWindow(hwnd);
+        }
     }
 }

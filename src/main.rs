@@ -447,19 +447,68 @@ fn trigger_toggle_region(
     }
 
     if cfg!(target_os = "windows") {
-        let _ = ui.hide();
-        // Give the compositor a beat to process the hide before capturing,
-        // otherwise the Vault ghost can appear in the backdrop.
-        std::thread::sleep(std::time::Duration::from_millis(120));
+        let was_visible = ui.window().is_visible();
+        if was_visible {
+            platform::disable_window_transitions("Quick Rec");
+            let _ = ui.hide();
+            platform::flush_compositor();
+        }
         let (sw, sh) = platform::primary_screen_size();
-        if let Ok(overlay) = RegionOverlayWindow::new() {
-            // Capture after hiding the Vault so open windows stay visible
-            // beneath the dimmed scrim. Failure is non-fatal: the overlay
-            // still works over a plain scrim.
-            if let Some((bw, bh, rgba)) = platform::capture_primary_screenshot() {
-                let buf = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&rgba, bw, bh);
-                overlay.set_backdrop(Image::from_rgba8(buf));
+
+        // Lazily create and reuse RegionOverlayWindow so subsequent captures
+        // skip OpenGL context & window initialization overhead.
+        if overlay_holder.borrow().is_none() {
+            if let Ok(overlay) = RegionOverlayWindow::new() {
+                let ui_weak = ui.as_weak();
+                let ctrl_clone = Rc::clone(ctrl);
+                let nct_clone = Rc::clone(new_clip_timer);
+                let holder_clone = Rc::clone(overlay_holder);
+                overlay.on_region_selected(move |x, y, w, h| {
+                    platform::disable_window_transitions("Quick Rec - Select Region");
+                    if let Some(ov) = holder_clone.borrow().as_ref() {
+                        let _ = ov.hide();
+                    }
+                    let rect = Rect::new(x, y, w.max(0) as u32, h.max(0) as u32).normalized();
+                    if rect.width >= 10 && rect.height >= 10 {
+                        if let Some(u) = ui_weak.upgrade() {
+                            ctrl_clone.start_recording_with_rect(&u, rect, &nct_clone, &ctrl_clone);
+                        }
+                    } else if let Some(u) = ui_weak.upgrade() {
+                        let _ = u.show();
+                    }
+                });
+
+                let ui_weak_cancel = ui.as_weak();
+                let holder_cancel = Rc::clone(overlay_holder);
+                overlay.on_canceled(move || {
+                    platform::disable_window_transitions("Quick Rec - Select Region");
+                    if let Some(ov) = holder_cancel.borrow().as_ref() {
+                        let _ = ov.hide();
+                    }
+                    if let Some(u) = ui_weak_cancel.upgrade() {
+                        let _ = u.show();
+                    }
+                });
+
+                *overlay_holder.borrow_mut() = Some(overlay);
             }
+        }
+
+        if let Some(overlay) = overlay_holder.borrow().as_ref() {
+            // Capture directly into Slint's SharedPixelBuffer to avoid extra copies.
+            // Clear any stale backdrop if capture fails so an earlier snapshot never leaks.
+            let captured = if sw > 0 && sh > 0 {
+                let mut buf = SharedPixelBuffer::<Rgba8Pixel>::new(sw, sh);
+                if platform::capture_primary_screenshot_into(buf.make_mut_bytes()).is_some() {
+                    Some(Image::from_rgba8(buf))
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+            overlay.set_backdrop(captured.unwrap_or_default());
+            overlay.set_is_dragging(false);
             let scale = overlay.window().scale_factor().max(1.0);
             overlay.set_screen_width(sw as f32 / scale);
             overlay.set_screen_height(sh as f32 / scale);
@@ -469,38 +518,7 @@ fn trigger_toggle_region(
             overlay
                 .window()
                 .set_size(slint::PhysicalSize::new(sw, sh));
-
-            let ui_weak = ui.as_weak();
-            let ctrl_clone = Rc::clone(ctrl);
-            let nct_clone = Rc::clone(new_clip_timer);
-            let holder_clone = Rc::clone(overlay_holder);
-            overlay.on_region_selected(move |x, y, w, h| {
-                if let Some(ov) = holder_clone.borrow_mut().take() {
-                    let _ = ov.hide();
-                }
-                let rect = Rect::new(x, y, w.max(0) as u32, h.max(0) as u32).normalized();
-                if rect.width >= 10 && rect.height >= 10 {
-                    if let Some(u) = ui_weak.upgrade() {
-                        ctrl_clone.start_recording_with_rect(&u, rect, &nct_clone, &ctrl_clone);
-                    }
-                } else if let Some(u) = ui_weak.upgrade() {
-                    let _ = u.show();
-                }
-            });
-
-            let ui_weak_cancel = ui.as_weak();
-            let holder_cancel = Rc::clone(overlay_holder);
-            overlay.on_canceled(move || {
-                if let Some(ov) = holder_cancel.borrow_mut().take() {
-                    let _ = ov.hide();
-                }
-                if let Some(u) = ui_weak_cancel.upgrade() {
-                    let _ = u.show();
-                }
-            });
-
             let _ = overlay.show();
-            *overlay_holder.borrow_mut() = Some(overlay);
         }
     } else if let Ok(Some(rect)) = Recorder::pick_region() {
         ctrl.start_recording_with_rect(ui, rect, new_clip_timer, ctrl);
@@ -988,6 +1006,7 @@ fn main() -> Result<()> {
         let ctrl_c = Rc::clone(&ctrl);
         let nct = Rc::clone(&new_clip_timer);
         let ov = Rc::clone(&overlay_holder);
+        let transitions_disabled = Rc::new(std::cell::Cell::new(false));
         event_timer.start(
             slint::TimerMode::Repeated,
             Duration::from_millis(50),
@@ -995,6 +1014,10 @@ fn main() -> Result<()> {
                 let Some(u) = ui_weak.upgrade() else {
                     return;
                 };
+                if !transitions_disabled.get() && platform::disable_window_transitions("Quick Rec")
+                {
+                    transitions_disabled.set(true);
+                }
 
                 while let Ok(ev) = GlobalHotKeyEvent::receiver().try_recv() {
                     if ev.state == HotKeyState::Pressed {
