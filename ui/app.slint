@@ -71,6 +71,11 @@ export component AppWindow inherits Window {
     out property <length> header-search-width: header.search_width;
     out property <bool> header-badges-compacted: header.badges_compacted;
 
+    // Platform modifier key name (Win on Windows, Super elsewhere),
+    // driven from Rust at startup so Linux never shows Win labels.
+    in property <string> meta_key_name: "Win";
+    in property <string> hotkey_example_text: "Examples: Win+Shift+R, Ctrl+Shift+R, Alt+F9";
+
     // Toast State
     in property <bool> toast_visible: false;
     in property <string> toast_message: "";
@@ -111,7 +116,7 @@ export component AppWindow inherits Window {
             region_hotkey: root.region_hotkey;
             fullscreen_hotkey: root.fullscreen_hotkey;
             narrow: root.header_narrow;
-            inert: root.preview_open || root.settings_open || root.toast_visible;
+            inert: root.preview_open || root.settings_open;
 
             search_changed(q) => {
                 root.search_changed(q);
@@ -140,7 +145,7 @@ export component AppWindow inherits Window {
             search_query: root.search_query;
             copied_clip_id: root.copied_clip_id;
             region_hotkey: root.region_hotkey;
-            inert: root.preview_open || root.settings_open || root.toast_visible;
+            inert: root.preview_open || root.settings_open;
 
             clear_search => {
                 root.search_query = "";
@@ -197,6 +202,8 @@ export component AppWindow inherits Window {
         width: 100%;
         height: 100%;
         is_open: root.settings_open;
+        meta_key_label: root.meta_key_name;
+        hotkey_example_text: root.hotkey_example_text;
         region_hotkey <=> root.settings_region_hotkey;
         fullscreen_hotkey <=> root.settings_fullscreen_hotkey;
         fallback_active: root.fallback_hotkey_active;
@@ -217,6 +224,7 @@ export component AppWindow inherits Window {
     Toast {
         x: (parent.width - self.width) / 2;
         y: parent.height - self.height - 20px;
+        modal_open: root.preview_open || root.settings_open;
         is_visible: root.toast_visible;
         message: root.toast_message;
         action_label: root.toast_action_label;

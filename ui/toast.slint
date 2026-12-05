@@ -3,6 +3,9 @@ import { CloseIcon } from "icons.slint";
 
 export component Toast inherits Rectangle {
     in property <bool> is_visible: false;
+    in property <bool> modal_open: false;
+    // Set while any modal is open: toast actions stay visible but leave
+    // Tab order so focus cannot escape the modal.
     in property <string> message: "";
     in property <string> action_label: "";
 
@@ -56,6 +59,7 @@ export component Toast inherits Rectangle {
                 action-scope := FocusScope {
                     width: 100%;
                     height: 100%;
+                    enabled: !root.modal_open;
                     accessible-role: button;
                     accessible-label: root.action_label;
                     key-pressed(event) => {
@@ -103,6 +107,7 @@ export component Toast inherits Rectangle {
                 dismiss-scope := FocusScope {
                     width: 100%;
                     height: 100%;
+                    enabled: !root.modal_open;
                     accessible-role: button;
                     accessible-label: "Dismiss notification";
                     key-pressed(event) => {
