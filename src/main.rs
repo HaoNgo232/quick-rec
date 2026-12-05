@@ -553,6 +553,20 @@ fn main() -> Result<()> {
 
     // 3. Create Slint AppWindow
     let ui = AppWindow::new()?;
+    // Platform key names drive Slint labels (Win on Windows, Super elsewhere).
+    ui.set_meta_key_name(if cfg!(target_os = "windows") {
+        "Win"
+    } else {
+        "Super"
+    }
+    .into());
+    ui.set_hotkey_example_text(
+        format!(
+            "Examples: {}+Shift+R, Ctrl+Shift+R, Alt+F9",
+            ui.get_meta_key_name()
+        )
+        .into(),
+    );
     ctrl.register_hotkeys(&ui);
     ctrl.refresh_clips(&ui);
 
