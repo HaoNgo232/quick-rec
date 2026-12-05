@@ -448,6 +448,9 @@ fn trigger_toggle_region(
 
     if cfg!(target_os = "windows") {
         let _ = ui.hide();
+        // Give the compositor a beat to process the hide before capturing,
+        // otherwise the Vault ghost can appear in the backdrop.
+        std::thread::sleep(std::time::Duration::from_millis(120));
         let (sw, sh) = platform::primary_screen_size();
         if let Ok(overlay) = RegionOverlayWindow::new() {
             // Capture after hiding the Vault so open windows stay visible
