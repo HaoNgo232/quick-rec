@@ -126,6 +126,20 @@ impl Recorder {
         Ok((session.output_file, duration_ms, session.rect, file_size))
     }
 
+    /// Validate a finalized Recording Session output before Vault indexing.
+    ///
+    /// Returns the on-disk size when the output exists and is non-empty.
+    /// On empty or missing output, removes any leftover file (best-effort)
+    /// and returns an error so callers skip Vault save and Deskboard handoff.
+    pub fn validate_finalized_output(output_file: &Path) -> Result<u64> {
+        let size = std::fs::metadata(output_file).map(|m| m.len()).unwrap_or(0);
+        if size == 0 {
+            let _ = std::fs::remove_file(output_file);
+            bail!("Recording produced no video data; empty output was discarded.");
+        }
+        Ok(size)
+    }
+
     pub fn cancel(&self) {
         let mut lock = self.session.lock().unwrap();
         if let Some(mut session) = lock.take() {

@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 
 use quick_rec_lib::platform::{self, SingleInstanceCommand};
 use quick_rec_lib::preview::PreviewPlayer;
+use quick_rec_lib::recorder::Recorder;
 use quick_rec_lib::settings::Settings;
 use quick_rec_lib::vault::Vault;
 use tempfile::TempDir;
@@ -141,4 +142,56 @@ fn windows_border_overlay_immediate_drop_does_not_hang() {
 
     rx.recv_timeout(Duration::from_secs(5))
         .expect("BorderOverlayHandle immediate drop deadlocked in GetMessageW");
+}
+
+#[test]
+fn empty_recording_output_rejected_and_cleaned_up() {
+    let (dir, vault) = temp_vault();
+    let output_path = dir.path().join("rec_empty.mp4");
+    std::fs::write(&output_path, b"").expect("write empty output");
+
+    let res = Recorder::validate_finalized_output(&output_path);
+    assert!(
+        res.is_err(),
+        "0 B output should be rejected, got: {:?}",
+        res.ok()
+    );
+    assert!(
+        !output_path.exists(),
+        "empty output file should be removed from disk"
+    );
+    assert_eq!(
+        vault.list(10, 0).expect("list vault").len(),
+        0,
+        "Vault should remain unchanged after empty output"
+    );
+}
+
+#[test]
+fn missing_recording_output_rejected_without_vault_insert() {
+    let (dir, vault) = temp_vault();
+    let output_path = dir.path().join("rec_missing.mp4");
+    assert!(!output_path.exists());
+
+    let res = Recorder::validate_finalized_output(&output_path);
+    assert!(res.is_err(), "missing output should be rejected");
+    assert_eq!(
+        vault.list(10, 0).expect("list vault").len(),
+        0,
+        "Vault should remain unchanged after missing output"
+    );
+}
+
+#[test]
+fn nonempty_recording_output_passes_validation() {
+    let (dir, _vault) = temp_vault();
+    let output_path = dir.path().join("rec_ok.mp4");
+    std::fs::write(&output_path, b"fake mp4 data").expect("write output");
+
+    let size = Recorder::validate_finalized_output(&output_path).expect("valid output");
+    assert_eq!(size, 13);
+    assert!(
+        output_path.exists(),
+        "non-empty output should be kept for Vault indexing"
+    );
 }

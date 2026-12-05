@@ -288,7 +288,15 @@ impl AppController {
     fn stop_recording(&self, ui: &AppWindow, new_clip_timer: &slint::Timer, ctrl: &Rc<Self>) {
         self.hide_recording_pill();
         match self.recorder.stop() {
-            Ok((output_path, duration_ms, rect, file_size)) => {
+            Ok((output_path, duration_ms, rect, _reported_size)) => {
+                let file_size = match Recorder::validate_finalized_output(&output_path) {
+                    Ok(size) => size,
+                    Err(e) => {
+                        ui.set_is_recording(false);
+                        show_toast(ui, &format!("Recording failed: {}", e), "");
+                        return;
+                    }
+                };
                 Deskboard::play_sound_stop();
                 ui.set_is_recording(false);
 
