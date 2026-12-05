@@ -22,6 +22,82 @@ export component SettingsModal inherits Rectangle {
     callback reset_defaults();
     callback cancel();
 
+    // Maps a captured key press to a canonical Hotkey Binding combo string
+    // (e.g. Ctrl+Shift+R, Win+Shift+R, Alt+F9). Returns "" when the press
+    // is not a valid combo (unmodified key, modifier-only, Escape, or an
+    // unsupported key) so the caller rejects it and normal typing plus the
+    // modal-focus Escape-to-cancel path keep working.
+    function capture-combo(event: KeyEvent) -> string {
+        if (event.text == Key.Escape) {
+            return "";
+        }
+        if (!event.modifiers.control && !event.modifiers.alt && !event.modifiers.meta) {
+            return "";
+        }
+        if (event.text == Key.Shift || event.text == Key.ShiftR || event.text == Key.Control || event.text == Key.ControlR || event.text == Key.Alt || event.text == Key.AltGr || event.text == Key.Meta || event.text == Key.MetaR || event.text == Key.CapsLock) {
+            return "";
+        }
+        if (root.capture-key-name(event.text) == "") {
+            return "";
+        }
+        return (event.modifiers.meta ? "Win+" : "") + (event.modifiers.control ? "Ctrl+" : "") + (event.modifiers.alt ? "Alt+" : "") + (event.modifiers.shift ? "Shift+" : "") + root.capture-key-name(event.text);
+    }
+
+    // Maps a captured key to the canonical key name accepted by parse_hotkey.
+    // Letters normalize to uppercase; anything outside letters, digits and
+    // F1-F12 returns "" (rejected, user can still type it manually).
+    function capture-key-name(t: string) -> string {
+        if (t == "a" || t == "A") { return "A"; }
+        if (t == "b" || t == "B") { return "B"; }
+        if (t == "c" || t == "C") { return "C"; }
+        if (t == "d" || t == "D") { return "D"; }
+        if (t == "e" || t == "E") { return "E"; }
+        if (t == "f" || t == "F") { return "F"; }
+        if (t == "g" || t == "G") { return "G"; }
+        if (t == "h" || t == "H") { return "H"; }
+        if (t == "i" || t == "I") { return "I"; }
+        if (t == "j" || t == "J") { return "J"; }
+        if (t == "k" || t == "K") { return "K"; }
+        if (t == "l" || t == "L") { return "L"; }
+        if (t == "m" || t == "M") { return "M"; }
+        if (t == "n" || t == "N") { return "N"; }
+        if (t == "o" || t == "O") { return "O"; }
+        if (t == "p" || t == "P") { return "P"; }
+        if (t == "q" || t == "Q") { return "Q"; }
+        if (t == "r" || t == "R") { return "R"; }
+        if (t == "s" || t == "S") { return "S"; }
+        if (t == "t" || t == "T") { return "T"; }
+        if (t == "u" || t == "U") { return "U"; }
+        if (t == "v" || t == "V") { return "V"; }
+        if (t == "w" || t == "W") { return "W"; }
+        if (t == "x" || t == "X") { return "X"; }
+        if (t == "y" || t == "Y") { return "Y"; }
+        if (t == "z" || t == "Z") { return "Z"; }
+        if (t == "0") { return "0"; }
+        if (t == "1") { return "1"; }
+        if (t == "2") { return "2"; }
+        if (t == "3") { return "3"; }
+        if (t == "4") { return "4"; }
+        if (t == "5") { return "5"; }
+        if (t == "6") { return "6"; }
+        if (t == "7") { return "7"; }
+        if (t == "8") { return "8"; }
+        if (t == "9") { return "9"; }
+        if (t == Key.F1) { return "F1"; }
+        if (t == Key.F2) { return "F2"; }
+        if (t == Key.F3) { return "F3"; }
+        if (t == Key.F4) { return "F4"; }
+        if (t == Key.F5) { return "F5"; }
+        if (t == Key.F6) { return "F6"; }
+        if (t == Key.F7) { return "F7"; }
+        if (t == Key.F8) { return "F8"; }
+        if (t == Key.F9) { return "F9"; }
+        if (t == Key.F10) { return "F10"; }
+        if (t == Key.F11) { return "F11"; }
+        if (t == Key.F12) { return "F12"; }
+        return "";
+    }
+
     public function focus_modal() {
         modal-focus.focus();
     }
@@ -157,12 +233,30 @@ export component SettingsModal inherits Rectangle {
                         color: Theme.text-secondary;
                     }
 
+                    // Capture scope: formats a modifier+key press into the
+                    // draft binding and swallows it before TextInput sees it.
+                    // Plain typing and Escape fall through to the input and
+                    // the modal-focus cancel handler respectively.
                     Rectangle {
                         height: 34px;
                         border-radius: Theme.radius-md;
                         background: Theme.bg;
                         border-width: 1px;
                         border-color: region-input.has-focus ? Theme.red-bright : Theme.border;
+
+                        region-scope := FocusScope {
+                            width: 100%;
+                            height: 100%;
+                            focus-on-click: false;
+                            focus-on-tab-navigation: false;
+                            capture-key-pressed(event) => {
+                                if (root.capture-combo(event) == "") {
+                                    return reject;
+                                }
+                                root.draft_region_hotkey = root.capture-combo(event);
+                                return accept;
+                            }
+                        }
 
                         region-input := TextInput {
                             x: 10px;
@@ -190,12 +284,27 @@ export component SettingsModal inherits Rectangle {
                         color: Theme.text-secondary;
                     }
 
+                    // Same capture behavior as the region field above.
                     Rectangle {
                         height: 34px;
                         border-radius: Theme.radius-md;
                         background: Theme.bg;
                         border-width: 1px;
                         border-color: full-input.has-focus ? Theme.red-bright : Theme.border;
+
+                        full-scope := FocusScope {
+                            width: 100%;
+                            height: 100%;
+                            focus-on-click: false;
+                            focus-on-tab-navigation: false;
+                            capture-key-pressed(event) => {
+                                if (root.capture-combo(event) == "") {
+                                    return reject;
+                                }
+                                root.draft_fullscreen_hotkey = root.capture-combo(event);
+                                return accept;
+                            }
+                        }
 
                         full-input := TextInput {
                             x: 10px;

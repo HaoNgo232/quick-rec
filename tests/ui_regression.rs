@@ -221,6 +221,78 @@ fn test_settings_modal_two_way_binding_without_rollback() {
 }
 
 #[test]
+fn test_hotkey_capture_formatting_and_escape_passthrough() {
+    // Direct combo capture: modifier+key formats into the draft binding and
+    // is swallowed before TextInput; bare keys, modifier-only presses and
+    // Escape fall through (Escape still reaches modal-focus cancel).
+    let content = std::fs::read_to_string("ui/settings_modal.slint")
+        .expect("Failed to read ui/settings_modal.slint");
+    for marker in [
+        "function capture-combo(event: KeyEvent) -> string",
+        "function capture-key-name(t: string) -> string",
+                "capture-key-pressed(event) =>",
+        "root.draft_region_hotkey = root.capture-combo(event);",
+        "root.draft_fullscreen_hotkey = root.capture-combo(event);",
+        "focus-on-tab-navigation: false;",
+    ] {
+        assert!(
+            content.contains(marker),
+            "Expected hotkey capture wiring in ui/settings_modal.slint: {marker}"
+        );
+    }
+    // Modifier order matches ticket examples: Win/Ctrl/Alt/Shift + key.
+    for combo in ["Win+", "Ctrl+", "Alt+", "Shift+"] {
+        assert!(
+            content.contains(combo),
+            "Expected modifier prefix {combo} in capture-combo"
+        );
+    }
+    // Escape explicitly rejected so modal-focus Escape-to-cancel survives.
+    assert!(
+        content.contains("if (event.text == Key.Escape)"),
+        "Expected Escape passthrough in capture-combo"
+    );
+    // Every captured name stays parse-compatible with global-hotkey.
+    for name in ["F1", "F12", "\"A\"", "\"R\"", "\"9\""] {
+        assert!(
+            content.contains(name),
+            "Expected captured key name {name} in capture-key-name"
+        );
+    }
+}
+
+#[test]
+fn test_clip_card_action_tooltips() {
+    // Icon-only Open/Delete show an English tooltip on hover and on
+    // keyboard focus, positioned inside card bounds (root clip stays true).
+    let content = std::fs::read_to_string("ui/clip_card.slint")
+        .expect("Failed to read ui/clip_card.slint");
+    assert!(
+        content.contains("clip: true;"),
+        "Expected ClipCard root clip to stay enabled"
+    );
+    for (cond, label) in [
+        (
+            "if (open-touch.has-hover || open-scope.has-focus)",
+            "text: \"Open clip location\";",
+        ),
+        (
+            "if (del-touch.has-hover || del-scope.has-focus)",
+            "text: \"Delete clip\";",
+        ),
+    ] {
+        assert!(
+            content.contains(cond),
+            "Expected hover+focus tooltip condition in ui/clip_card.slint: {cond}"
+        );
+        assert!(
+            content.contains(label),
+            "Expected tooltip label in ui/clip_card.slint: {label}"
+        );
+    }
+}
+
+#[test]
 fn test_header_fits_minimum_width_empty_and_populated() {
     init_headless();
     for clips in [0, 3] {
