@@ -3,6 +3,9 @@ import { CloseIcon } from "icons.slint";
 
 export component SettingsModal inherits Rectangle {
     in property <bool> is_open: false;
+    // Platform modifier label (Win/Super), driven from Rust at startup.
+    in property <string> meta_key_label: "Win";
+    in property <string> hotkey_example_text: "Examples: Win+Shift+R, Ctrl+Shift+R, Alt+F9";
     in-out property <string> region_hotkey: "Win+Shift+R";
     in-out property <string> fullscreen_hotkey: "Win+Shift+F";
     in property <bool> fallback_active: false;
@@ -40,7 +43,7 @@ export component SettingsModal inherits Rectangle {
         if (root.capture-key-name(event.text) == "") {
             return "";
         }
-        return (event.modifiers.meta ? "Win+" : "") + (event.modifiers.control ? "Ctrl+" : "") + (event.modifiers.alt ? "Alt+" : "") + (event.modifiers.shift ? "Shift+" : "") + root.capture-key-name(event.text);
+        return (event.modifiers.meta ? (root.meta_key_label + "+") : "") + (event.modifiers.control ? "Ctrl+" : "") + (event.modifiers.alt ? "Alt+" : "") + (event.modifiers.shift ? "Shift+" : "") + root.capture-key-name(event.text);
     }
 
     // Maps a captured key to the canonical key name accepted by parse_hotkey.
@@ -323,7 +326,7 @@ export component SettingsModal inherits Rectangle {
                 }
 
                 Text {
-                    text: "Examples: Win+Shift+R, Ctrl+Shift+R, Alt+F9";
+                    text: root.hotkey_example_text;
                     font-size: 11px;
                     color: Theme.text-muted;
                 }
