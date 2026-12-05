@@ -17,8 +17,8 @@ export component RecordingPillWindow inherits Window {
 
     pill := Rectangle {
         width: pill-layout.preferred-width;
-        height: 36px;
-        border-radius: 18px;
+        height: 40px;
+        border-radius: 20px;
         background: #18181bf2;
         border-width: 1px;
         border-color: Theme.border-strong;
@@ -51,8 +51,8 @@ export component RecordingPillWindow inherits Window {
             Rectangle {
                 y: (parent.height - self.height) / 2;
                 width: stop-btn-layout.preferred-width;
-                height: 24px;
-                border-radius: 12px;
+                height: 28px;
+                border-radius: 14px;
                 background: stop-touch.has-hover ? Theme.red-hover : Theme.red;
 
                 stop-btn-layout := HorizontalLayout {

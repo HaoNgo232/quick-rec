@@ -227,7 +227,7 @@ impl AppController {
         let (sw, sh) = platform::primary_screen_size();
         let size = pill.window().size();
         let pill_w = if size.width > 0 { size.width as i32 } else { 220 };
-        let pill_h = if size.height > 0 { size.height as i32 } else { 36 };
+        let pill_h = if size.height > 0 { size.height as i32 } else { 40 };
         let gap = 8;
 
         let max_x = (sw as i32 - pill_w - 8).max(8);
