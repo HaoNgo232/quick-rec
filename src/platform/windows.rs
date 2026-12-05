@@ -556,3 +556,87 @@ pub fn set_autostart_enabled(enabled: bool) -> Result<()> {
 
     Ok(())
 }
+
+/// Captures the primary screen as RGBA8 pixels for the region overlay backdrop.
+/// Returns `(width, height, rgba)` on success, or `None` if capture fails
+/// (the caller then shows the overlay without a backdrop).
+/// Uses GDI `BitBlt` + `GetDIBits` so no extra dependencies are needed.
+pub fn capture_primary_screenshot() -> Option<(u32, u32, Vec<u8>)> {
+    use windows_sys::Win32::Graphics::Gdi::{
+        BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC,
+        GetDIBits, ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
+        DIB_RGB_COLORS, SRCCOPY,
+    };
+
+    let (w, h) = primary_screen_size();
+    if w == 0 || h == 0 {
+        return None;
+    }
+    unsafe {
+        let screen_dc = GetDC(std::ptr::null_mut());
+        if screen_dc.is_null() {
+            return None;
+        }
+        let mem_dc = CreateCompatibleDC(screen_dc);
+        if mem_dc.is_null() {
+            ReleaseDC(std::ptr::null_mut(), screen_dc);
+            return None;
+        }
+        let bmp = CreateCompatibleBitmap(screen_dc, w as i32, h as i32);
+        if bmp.is_null() {
+            DeleteDC(mem_dc);
+            ReleaseDC(std::ptr::null_mut(), screen_dc);
+            return None;
+        }
+        let old_obj = SelectObject(mem_dc, bmp);
+        let blitted = BitBlt(
+            mem_dc,
+            0,
+            0,
+            w as i32,
+            h as i32,
+            screen_dc,
+            0,
+            0,
+            SRCCOPY,
+        );
+        SelectObject(mem_dc, old_obj);
+
+        let result = if blitted == 0 {
+            None
+        } else {
+            let mut bmi: BITMAPINFO = std::mem::zeroed();
+            bmi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
+            bmi.bmiHeader.biWidth = w as i32;
+            // Negative height requests a top-down DIB (no vertical flip needed).
+            bmi.bmiHeader.biHeight = -(h as i32);
+            bmi.bmiHeader.biPlanes = 1;
+            bmi.bmiHeader.biBitCount = 32;
+            bmi.bmiHeader.biCompression = BI_RGB;
+            let mut bgra = vec![0u8; (w as usize) * (h as usize) * 4];
+            let lines = GetDIBits(
+                mem_dc,
+                bmp,
+                0,
+                h,
+                bgra.as_mut_ptr() as *mut _,
+                &mut bmi,
+                DIB_RGB_COLORS,
+            );
+            if lines == 0 {
+                None
+            } else {
+                // DIB pixels are BGRA; swap to RGBA in place for Slint.
+                for px in bgra.chunks_exact_mut(4) {
+                    px.swap(0, 2);
+                }
+                Some((w, h, bgra))
+            }
+        };
+
+        DeleteObject(bmp);
+        DeleteDC(mem_dc);
+        ReleaseDC(std::ptr::null_mut(), screen_dc);
+        result
+    }
+}

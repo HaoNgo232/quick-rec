@@ -101,6 +101,20 @@ pub fn primary_screen_size() -> (u32, u32) {
     imp::primary_screen_size()
 }
 
+/// Captures the primary screen as RGBA8 pixels for the region overlay backdrop.
+/// Returns `(width, height, rgba)` on success, or `None` if capture fails
+/// (the overlay then falls back to a plain dimmed scrim).
+/// Non-Windows builds always return `None`; Linux uses its native picker.
+#[cfg(target_os = "windows")]
+pub fn capture_primary_screenshot() -> Option<(u32, u32, Vec<u8>)> {
+    imp::capture_primary_screenshot()
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn capture_primary_screenshot() -> Option<(u32, u32, Vec<u8>)> {
+    None
+}
+
 /// Spawns `ffmpeg` to capture the given screen region into `output_file`.
 pub fn spawn_ffmpeg_capture(
     x: i32,
