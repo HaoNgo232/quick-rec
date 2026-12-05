@@ -9,6 +9,8 @@ export component RegionOverlayWindow inherits Window {
 
     in property <length> screen_width: 1920px;
     in property <length> screen_height: 1080px;
+    // Desktop snapshot captured before the overlay shows; rendered under the scrim.
+    in property <image> backdrop;
 
     callback region_selected(int, int, int, int);
     callback canceled();
@@ -26,6 +28,15 @@ export component RegionOverlayWindow inherits Window {
     property <length> sel_y: Math.min(root.start_y, root.current_y);
     property <length> sel_w: Math.abs(root.current_x - root.start_x);
     property <length> sel_h: Math.abs(root.current_y - root.start_y);
+
+    // Desktop backdrop so open windows stay visible beneath the dimmed scrim.
+    // An empty backdrop renders nothing and the scrim still dims the screen.
+    Image {
+        width: 100%;
+        height: 100%;
+        source: root.backdrop;
+        image-fit: fill;
+    }
 
     // Semi-transparent scrim so mouse events are captured across the full screen
     Rectangle {

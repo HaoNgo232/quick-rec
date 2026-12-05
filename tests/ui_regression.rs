@@ -1,7 +1,7 @@
 slint::include_modules!();
 
 use slint::platform::{Key, PointerEventButton, WindowEvent};
-use slint::{ComponentHandle, LogicalPosition, LogicalSize};
+use slint::{ComponentHandle, Image, LogicalPosition, LogicalSize, Rgba8Pixel, SharedPixelBuffer};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -110,6 +110,54 @@ fn test_region_overlay_dpi_scaling_reports_logical_pixels() {
 
     // At 2.0x DPI, logical (50, 50, 100, 100) should be physical (100, 100, 200, 200).
     assert_eq!(selected.get(), Some((100, 100, 200, 200)));
+}
+
+#[test]
+fn test_region_overlay_backdrop_preserves_selection_and_cancel() {
+    init_headless();
+    let overlay = RegionOverlayWindow::new().expect("RegionOverlayWindow::new() failed");
+    overlay.window().set_size(LogicalSize::new(800.0, 600.0));
+
+    // 2x2 opaque green backdrop pixels: backdrop must not break selection geometry.
+    let bytes = vec![
+        0u8, 255, 0, 255, 0, 255, 0, 255,
+        0, 255, 0, 255, 0, 255, 0, 255,
+    ];
+    let buf = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&bytes, 2, 2);
+    overlay.set_backdrop(Image::from_rgba8(buf));
+    let size = overlay.get_backdrop().size();
+    assert!(size.width == 2 && size.height == 2);
+
+    let selected = Rc::new(Cell::new(None::<(i32, i32, i32, i32)>));
+    let selected_clone = selected.clone();
+    overlay.on_region_selected(move |x, y, w, h| {
+        selected_clone.set(Some((x, y, w, h)));
+    });
+
+    overlay.window().dispatch_event(WindowEvent::PointerPressed {
+        position: LogicalPosition::new(50.0, 50.0),
+        button: PointerEventButton::Left,
+    });
+    overlay.window().dispatch_event(WindowEvent::PointerMoved {
+        position: LogicalPosition::new(150.0, 150.0),
+    });
+    overlay.window().dispatch_event(WindowEvent::PointerReleased {
+        position: LogicalPosition::new(150.0, 150.0),
+        button: PointerEventButton::Left,
+    });
+
+    assert_eq!(selected.get(), Some((50, 50, 100, 100)));
+
+    let canceled = Rc::new(Cell::new(false));
+    let canceled_clone = canceled.clone();
+    overlay.on_canceled(move || {
+        canceled_clone.set(true);
+    });
+    overlay.window()
+        .dispatch_event(WindowEvent::KeyPressed { text: Key::Escape.into() });
+    overlay.window()
+        .dispatch_event(WindowEvent::KeyReleased { text: Key::Escape.into() });
+    assert!(canceled.get(), "Expected Esc to cancel overlay with backdrop set");
 }
 
 #[test]

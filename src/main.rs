@@ -433,6 +433,13 @@ fn trigger_toggle_region(
         let _ = ui.hide();
         let (sw, sh) = platform::primary_screen_size();
         if let Ok(overlay) = RegionOverlayWindow::new() {
+            // Capture after hiding the Vault so open windows stay visible
+            // beneath the dimmed scrim. Failure is non-fatal: the overlay
+            // still works over a plain scrim.
+            if let Some((bw, bh, rgba)) = platform::capture_primary_screenshot() {
+                let buf = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&rgba, bw, bh);
+                overlay.set_backdrop(Image::from_rgba8(buf));
+            }
             let scale = overlay.window().scale_factor().max(1.0);
             overlay.set_screen_width(sw as f32 / scale);
             overlay.set_screen_height(sh as f32 / scale);
