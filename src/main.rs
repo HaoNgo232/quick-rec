@@ -296,6 +296,8 @@ impl AppController {
                     Ok(size) => size,
                     Err(e) => {
                         ui.set_is_recording(false);
+                        // Region flow hid the Vault; re-show so the error toast is visible.
+                        let _ = ui.show();
                         show_toast(ui, &format!("Recording failed: {}", e), "");
                         return;
                     }
@@ -330,12 +332,16 @@ impl AppController {
                         show_toast(ui, "Recording saved & path copied", "");
                     }
                     Err(e) => {
+                        // Region flow hid the Vault; re-show so the error toast is visible.
+                        let _ = ui.show();
                         show_toast(ui, &format!("Failed to save clip: {}", e), "");
                     }
                 }
             }
             Err(e) => {
                 ui.set_is_recording(false);
+                // Region flow hid the Vault; re-show so the error toast is visible.
+                let _ = ui.show();
                 show_toast(ui, &format!("Failed to stop recording: {}", e), "");
             }
         }
