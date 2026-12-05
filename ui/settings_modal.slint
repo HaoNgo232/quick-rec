@@ -101,11 +101,35 @@ export component SettingsModal inherits Rectangle {
                             icon_color: close-touch.has-hover ? Theme.text-primary : Theme.text-secondary;
                         }
 
+                        close-scope := FocusScope {
+                            width: 100%;
+                            height: 100%;
+                            accessible-role: button;
+                            accessible-label: "Close settings";
+                            key-pressed(event) => {
+                                if (event.text == Key.Return || event.text == Key.Space) {
+                                    root.cancel();
+                                    return accept;
+                                }
+                                return reject;
+                            }
+                        }
+
                         close-touch := TouchArea {
+                            accessible-role: button;
+                            accessible-label: "Close settings";
                             mouse-cursor: pointer;
                             clicked => {
                                 root.cancel();
                             }
+                        }
+
+                        if (close-scope.has-focus): Rectangle {
+                            width: 100%;
+                            height: 100%;
+                            border-radius: Theme.radius-md;
+                            border-width: 2px;
+                            border-color: Theme.red-bright;
                         }
                     }
                 }
@@ -145,6 +169,7 @@ export component SettingsModal inherits Rectangle {
                             width: parent.width - 20px;
                             height: parent.height;
                             text <=> root.draft_region_hotkey;
+                            accessible-label: "Record region hotkey";
                             font-size: 12px;
                             color: Theme.text;
                             selection-background-color: Theme.red-bright;
@@ -177,6 +202,7 @@ export component SettingsModal inherits Rectangle {
                             width: parent.width - 20px;
                             height: parent.height;
                             text <=> root.draft_fullscreen_hotkey;
+                            accessible-label: "Record fullscreen hotkey";
                             font-size: 12px;
                             color: Theme.text;
                             selection-background-color: Theme.red-bright;
@@ -250,11 +276,35 @@ export component SettingsModal inherits Rectangle {
                             vertical-alignment: center;
                         }
 
+                        reset-scope := FocusScope {
+                            width: 100%;
+                            height: 100%;
+                            accessible-role: button;
+                            accessible-label: "Reset to default";
+                            key-pressed(event) => {
+                                if (event.text == Key.Return || event.text == Key.Space) {
+                                    root.reset_defaults();
+                                    return accept;
+                                }
+                                return reject;
+                            }
+                        }
+
                         reset-touch := TouchArea {
+                            accessible-role: button;
+                            accessible-label: "Reset to default";
                             mouse-cursor: pointer;
                             clicked => {
                                 root.reset_defaults();
                             }
+                        }
+
+                        if (reset-scope.has-focus): Rectangle {
+                            width: 100%;
+                            height: 100%;
+                            border-radius: Theme.radius-md;
+                            border-width: 2px;
+                            border-color: Theme.red-bright;
                         }
                     }
 
@@ -280,11 +330,35 @@ export component SettingsModal inherits Rectangle {
                                 vertical-alignment: center;
                             }
 
+                            cancel-scope := FocusScope {
+                                width: 100%;
+                                height: 100%;
+                                accessible-role: button;
+                                accessible-label: "Cancel";
+                                key-pressed(event) => {
+                                    if (event.text == Key.Return || event.text == Key.Space) {
+                                        root.cancel();
+                                        return accept;
+                                    }
+                                    return reject;
+                                }
+                            }
+
                             cancel-touch := TouchArea {
+                                accessible-role: button;
+                                accessible-label: "Cancel";
                                 mouse-cursor: pointer;
                                 clicked => {
                                     root.cancel();
                                 }
+                            }
+
+                            if (cancel-scope.has-focus): Rectangle {
+                                width: 100%;
+                                height: 100%;
+                                border-radius: Theme.radius-md;
+                                border-width: 2px;
+                                border-color: Theme.red-bright;
                             }
                         }
 
@@ -307,11 +381,35 @@ export component SettingsModal inherits Rectangle {
                                 vertical-alignment: center;
                             }
 
+                            save-scope := FocusScope {
+                                width: 100%;
+                                height: 100%;
+                                accessible-role: button;
+                                accessible-label: "Save settings";
+                                key-pressed(event) => {
+                                    if (event.text == Key.Return || event.text == Key.Space) {
+                                        root.save(root.draft_region_hotkey, root.draft_fullscreen_hotkey);
+                                        return accept;
+                                    }
+                                    return reject;
+                                }
+                            }
+
                             save-touch := TouchArea {
+                                accessible-role: button;
+                                accessible-label: "Save settings";
                                 mouse-cursor: pointer;
                                 clicked => {
                                     root.save(root.draft_region_hotkey, root.draft_fullscreen_hotkey);
                                 }
+                            }
+
+                            if (save-scope.has-focus): Rectangle {
+                                width: 100%;
+                                height: 100%;
+                                border-radius: Theme.radius-md;
+                                border-width: 2px;
+                                border-color: #ffffff;
                             }
                         }
                     }

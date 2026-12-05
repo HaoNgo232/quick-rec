@@ -11,9 +11,11 @@ impl slint::platform::Platform for HeadlessPlatform {
     fn create_window_adapter(
         &self,
     ) -> Result<Rc<dyn slint::platform::WindowAdapter>, slint::PlatformError> {
-        Ok(slint::platform::software_renderer::MinimalSoftwareWindow::new(
-            slint::platform::software_renderer::RepaintBufferType::ReusedBuffer,
-        ))
+        Ok(
+            slint::platform::software_renderer::MinimalSoftwareWindow::new(
+                slint::platform::software_renderer::RepaintBufferType::ReusedBuffer,
+            ),
+        )
     }
 }
 
@@ -41,8 +43,7 @@ fn test_app_state_global_drift() {
 fn test_modal_escape_key_without_focus() {
     init_headless();
     let app = AppWindow::new().expect("AppWindow::new() failed");
-    app.window()
-        .set_size(LogicalSize::new(980.0, 680.0));
+    app.window().set_size(LogicalSize::new(980.0, 680.0));
 
     let preview_closed = Rc::new(Cell::new(false));
     let preview_closed_clone = preview_closed.clone();
@@ -51,10 +52,12 @@ fn test_modal_escape_key_without_focus() {
     });
 
     app.set_preview_open(true);
-    app.window()
-        .dispatch_event(WindowEvent::KeyPressed { text: Key::Escape.into() });
-    app.window()
-        .dispatch_event(WindowEvent::KeyReleased { text: Key::Escape.into() });
+    app.window().dispatch_event(WindowEvent::KeyPressed {
+        text: Key::Escape.into(),
+    });
+    app.window().dispatch_event(WindowEvent::KeyReleased {
+        text: Key::Escape.into(),
+    });
 
     // focus_modal() is called when preview_open becomes true, so Escape reaches PreviewModal's FocusScope
     assert!(
@@ -70,10 +73,12 @@ fn test_modal_escape_key_without_focus() {
 
     app.set_preview_open(false);
     app.set_settings_open(true);
-    app.window()
-        .dispatch_event(WindowEvent::KeyPressed { text: Key::Escape.into() });
-    app.window()
-        .dispatch_event(WindowEvent::KeyReleased { text: Key::Escape.into() });
+    app.window().dispatch_event(WindowEvent::KeyPressed {
+        text: Key::Escape.into(),
+    });
+    app.window().dispatch_event(WindowEvent::KeyReleased {
+        text: Key::Escape.into(),
+    });
 
     assert!(
         settings_canceled.get(),
@@ -96,17 +101,21 @@ fn test_region_overlay_dpi_scaling_reports_logical_pixels() {
         selected_clone.set(Some((x, y, w, h)));
     });
 
-    overlay.window().dispatch_event(WindowEvent::PointerPressed {
-        position: LogicalPosition::new(50.0, 50.0),
-        button: PointerEventButton::Left,
-    });
+    overlay
+        .window()
+        .dispatch_event(WindowEvent::PointerPressed {
+            position: LogicalPosition::new(50.0, 50.0),
+            button: PointerEventButton::Left,
+        });
     overlay.window().dispatch_event(WindowEvent::PointerMoved {
         position: LogicalPosition::new(150.0, 150.0),
     });
-    overlay.window().dispatch_event(WindowEvent::PointerReleased {
-        position: LogicalPosition::new(150.0, 150.0),
-        button: PointerEventButton::Left,
-    });
+    overlay
+        .window()
+        .dispatch_event(WindowEvent::PointerReleased {
+            position: LogicalPosition::new(150.0, 150.0),
+            button: PointerEventButton::Left,
+        });
 
     // At 2.0x DPI, logical (50, 50, 100, 100) should be physical (100, 100, 200, 200).
     assert_eq!(selected.get(), Some((100, 100, 200, 200)));
@@ -120,8 +129,7 @@ fn test_region_overlay_backdrop_preserves_selection_and_cancel() {
 
     // 2x2 opaque green backdrop pixels: backdrop must not break selection geometry.
     let bytes = vec![
-        0u8, 255, 0, 255, 0, 255, 0, 255,
-        0, 255, 0, 255, 0, 255, 0, 255,
+        0u8, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255,
     ];
     let buf = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&bytes, 2, 2);
     overlay.set_backdrop(Image::from_rgba8(buf));
@@ -134,17 +142,21 @@ fn test_region_overlay_backdrop_preserves_selection_and_cancel() {
         selected_clone.set(Some((x, y, w, h)));
     });
 
-    overlay.window().dispatch_event(WindowEvent::PointerPressed {
-        position: LogicalPosition::new(50.0, 50.0),
-        button: PointerEventButton::Left,
-    });
+    overlay
+        .window()
+        .dispatch_event(WindowEvent::PointerPressed {
+            position: LogicalPosition::new(50.0, 50.0),
+            button: PointerEventButton::Left,
+        });
     overlay.window().dispatch_event(WindowEvent::PointerMoved {
         position: LogicalPosition::new(150.0, 150.0),
     });
-    overlay.window().dispatch_event(WindowEvent::PointerReleased {
-        position: LogicalPosition::new(150.0, 150.0),
-        button: PointerEventButton::Left,
-    });
+    overlay
+        .window()
+        .dispatch_event(WindowEvent::PointerReleased {
+            position: LogicalPosition::new(150.0, 150.0),
+            button: PointerEventButton::Left,
+        });
 
     assert_eq!(selected.get(), Some((50, 50, 100, 100)));
 
@@ -153,11 +165,16 @@ fn test_region_overlay_backdrop_preserves_selection_and_cancel() {
     overlay.on_canceled(move || {
         canceled_clone.set(true);
     });
-    overlay.window()
-        .dispatch_event(WindowEvent::KeyPressed { text: Key::Escape.into() });
-    overlay.window()
-        .dispatch_event(WindowEvent::KeyReleased { text: Key::Escape.into() });
-    assert!(canceled.get(), "Expected Esc to cancel overlay with backdrop set");
+    overlay.window().dispatch_event(WindowEvent::KeyPressed {
+        text: Key::Escape.into(),
+    });
+    overlay.window().dispatch_event(WindowEvent::KeyReleased {
+        text: Key::Escape.into(),
+    });
+    assert!(
+        canceled.get(),
+        "Expected Esc to cancel overlay with backdrop set"
+    );
 }
 
 #[test]
@@ -296,6 +313,114 @@ fn test_recording_pill_stop_target_size() {
     });
     pill.invoke_stop_clicked();
     assert!(fired.get(), "Expected stop_clicked to fire");
+}
+
+#[test]
+fn test_a11y_interactive_controls_have_role_and_label() {
+    for file in [
+        "ui/header.slint",
+        "ui/clip_card.slint",
+        "ui/settings_modal.slint",
+        "ui/preview_modal.slint",
+        "ui/toast.slint",
+        "ui/vault_grid.slint",
+    ] {
+        let content = std::fs::read_to_string(file).expect("Failed to read UI file");
+        for line in content.lines() {
+            let trimmed = line.trim_start();
+            if trimmed.starts_with("accessible-label:") {
+                let value = trimmed
+                    .strip_prefix("accessible-label:")
+                    .unwrap_or("")
+                    .trim()
+                    .trim_end_matches(';')
+                    .trim();
+                assert!(
+                    value.len() > 2 || value.starts_with("root."),
+                    "Expected non-empty accessible-label in {file}: {line}"
+                );
+            }
+        }
+        for touch in [
+            "region-touch",
+            "full-touch",
+            "stop-touch",
+            "clear-all-touch",
+            "copy-touch",
+            "open-touch",
+            "del-touch",
+            "thumb-touch",
+            "reveal-touch",
+            "ext-touch",
+            "close-touch",
+            "play-touch",
+            "seek-touch",
+            "reset-touch",
+            "cancel-touch",
+            "save-touch",
+            "action-touch",
+            "dismiss-touch",
+            "clear-btn-touch",
+        ] {
+            if content.contains(&format!("{touch} := TouchArea")) {
+                assert!(
+                    content.contains("accessible-role: button;")
+                        || content.contains("accessible-role: slider;"),
+                    "Expected {touch} in {file} to expose button/slider role"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn test_a11y_text_inputs_labeled() {
+    for (file, labels) in [
+        (
+            "ui/header.slint",
+            vec!["accessible-label: \"Search clips\""],
+        ),
+        (
+            "ui/settings_modal.slint",
+            vec![
+                "accessible-label: \"Record region hotkey\"",
+                "accessible-label: \"Record fullscreen hotkey\"",
+            ],
+        ),
+    ] {
+        let content = std::fs::read_to_string(file).expect("Failed to read UI file");
+        for label in labels {
+            assert!(content.contains(label), "Expected {label} in {file}");
+        }
+    }
+}
+
+#[test]
+fn test_a11y_modal_isolation_wiring() {
+    let app = std::fs::read_to_string("ui/app.slint").expect("Failed to read ui/app.slint");
+    assert!(
+        app.contains("inert: root.preview_open || root.settings_open"),
+        "Expected background inert wiring in ui/app.slint"
+    );
+    let header =
+        std::fs::read_to_string("ui/header.slint").expect("Failed to read ui/header.slint");
+    assert!(
+        header.contains("in property <bool> inert: false;")
+            && header.contains("enabled: !root.inert;"),
+        "Expected Header inert gating in ui/header.slint"
+    );
+    let grid =
+        std::fs::read_to_string("ui/vault_grid.slint").expect("Failed to read ui/vault_grid.slint");
+    assert!(
+        grid.contains("in property <bool> inert: false;") && grid.contains("inert: root.inert;"),
+        "Expected VaultGrid inert propagation in ui/vault_grid.slint"
+    );
+    let card =
+        std::fs::read_to_string("ui/clip_card.slint").expect("Failed to read ui/clip_card.slint");
+    assert!(
+        card.contains("enabled: !root.inert;"),
+        "Expected ClipCard inert gating in ui/clip_card.slint"
+    );
 }
 
 #[test]

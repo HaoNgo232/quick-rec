@@ -19,6 +19,10 @@ export component ClipCard inherits Rectangle {
     callback open_external(int);
     callback delete_clip(int);
 
+    // Set by VaultGrid while a modal is open: excludes card controls
+    // from Tab traversal so focus stays inside the modal.
+    in property <bool> inert: false;
+
     border-radius: Theme.radius-lg;
     background: card-hover.has-hover || thumb-touch.has-hover ? Theme.surface : Theme.surface-soft;
     border-width: item.is_new ? 2px : 1px;
@@ -124,11 +128,35 @@ export component ClipCard inherits Rectangle {
                 }
             }
 
+            thumb-scope := FocusScope {
+                width: 100%;
+                height: 100%;
+                enabled: !root.inert;
+                accessible-role: button;
+                accessible-label: "Preview clip";
+                key-pressed(event) => {
+                    if (event.text == Key.Return || event.text == Key.Space) {
+                        root.preview(item.id);
+                        return accept;
+                    }
+                    return reject;
+                }
+            }
+
             thumb-touch := TouchArea {
+                accessible-role: button;
+                accessible-label: "Preview clip";
                 mouse-cursor: pointer;
                 clicked => {
                     root.preview(item.id);
                 }
+            }
+
+            if (thumb-scope.has-focus): Rectangle {
+                width: 100%;
+                height: 100%;
+                border-width: 2px;
+                border-color: Theme.red-bright;
             }
         }
 
@@ -208,11 +236,36 @@ export component ClipCard inherits Rectangle {
                         }
                     }
 
+                    copy-scope := FocusScope {
+                        width: 100%;
+                        height: 100%;
+                        enabled: !root.inert;
+                        accessible-role: button;
+                        accessible-label: "Copy clip path";
+                        key-pressed(event) => {
+                            if (event.text == Key.Return || event.text == Key.Space) {
+                                root.copy_path(item.id);
+                                return accept;
+                            }
+                            return reject;
+                        }
+                    }
+
                     copy-touch := TouchArea {
+                        accessible-role: button;
+                        accessible-label: "Copy clip path";
                         mouse-cursor: pointer;
                         clicked => {
                             root.copy_path(item.id);
                         }
+                    }
+
+                    if (copy-scope.has-focus): Rectangle {
+                        width: 100%;
+                        height: 100%;
+                        border-radius: Theme.radius-md;
+                        border-width: 2px;
+                        border-color: Theme.red-bright;
                     }
                 }
 
@@ -233,11 +286,36 @@ export component ClipCard inherits Rectangle {
                         icon_color: open-touch.has-hover ? Theme.text-primary : Theme.text-secondary;
                     }
 
+                    open-scope := FocusScope {
+                        width: 100%;
+                        height: 100%;
+                        enabled: !root.inert;
+                        accessible-role: button;
+                        accessible-label: "Open clip location";
+                        key-pressed(event) => {
+                            if (event.text == Key.Return || event.text == Key.Space) {
+                                root.open_external(item.id);
+                                return accept;
+                            }
+                            return reject;
+                        }
+                    }
+
                     open-touch := TouchArea {
+                        accessible-role: button;
+                        accessible-label: "Open clip location";
                         mouse-cursor: pointer;
                         clicked => {
                             root.open_external(item.id);
                         }
+                    }
+
+                    if (open-scope.has-focus): Rectangle {
+                        width: 100%;
+                        height: 100%;
+                        border-radius: Theme.radius-md;
+                        border-width: 2px;
+                        border-color: Theme.red-bright;
                     }
                 }
 
@@ -258,11 +336,36 @@ export component ClipCard inherits Rectangle {
                         icon_color: del-touch.has-hover ? Theme.red-text : Theme.text-secondary;
                     }
 
+                    del-scope := FocusScope {
+                        width: 100%;
+                        height: 100%;
+                        enabled: !root.inert;
+                        accessible-role: button;
+                        accessible-label: "Delete clip";
+                        key-pressed(event) => {
+                            if (event.text == Key.Return || event.text == Key.Space) {
+                                root.delete_clip(item.id);
+                                return accept;
+                            }
+                            return reject;
+                        }
+                    }
+
                     del-touch := TouchArea {
+                        accessible-role: button;
+                        accessible-label: "Delete clip";
                         mouse-cursor: pointer;
                         clicked => {
                             root.delete_clip(item.id);
                         }
+                    }
+
+                    if (del-scope.has-focus): Rectangle {
+                        width: 100%;
+                        height: 100%;
+                        border-radius: Theme.radius-md;
+                        border-width: 2px;
+                        border-color: Theme.red-bright;
                     }
                 }
             }
