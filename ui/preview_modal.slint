@@ -111,11 +111,35 @@ export component PreviewModal inherits Rectangle {
                                 icon_color: reveal-touch.has-hover ? Theme.text-primary : Theme.text-secondary;
                             }
 
+                            reveal-scope := FocusScope {
+                                width: 100%;
+                                height: 100%;
+                                accessible-role: button;
+                                accessible-label: "Reveal in folder";
+                                key-pressed(event) => {
+                                    if (event.text == Key.Return || event.text == Key.Space) {
+                                        root.reveal_in_folder();
+                                        return accept;
+                                    }
+                                    return reject;
+                                }
+                            }
+
                             reveal-touch := TouchArea {
+                                accessible-role: button;
+                                accessible-label: "Reveal in folder";
                                 mouse-cursor: pointer;
                                 clicked => {
                                     root.reveal_in_folder();
                                 }
+                            }
+
+                            if (reveal-scope.has-focus): Rectangle {
+                                width: 100%;
+                                height: 100%;
+                                border-radius: Theme.radius-md;
+                                border-width: 2px;
+                                border-color: Theme.red-bright;
                             }
                         }
 
@@ -135,11 +159,35 @@ export component PreviewModal inherits Rectangle {
                                 icon_color: ext-touch.has-hover ? Theme.text-primary : Theme.text-secondary;
                             }
 
+                            ext-scope := FocusScope {
+                                width: 100%;
+                                height: 100%;
+                                accessible-role: button;
+                                accessible-label: "Open externally";
+                                key-pressed(event) => {
+                                    if (event.text == Key.Return || event.text == Key.Space) {
+                                        root.open_external();
+                                        return accept;
+                                    }
+                                    return reject;
+                                }
+                            }
+
                             ext-touch := TouchArea {
+                                accessible-role: button;
+                                accessible-label: "Open externally";
                                 mouse-cursor: pointer;
                                 clicked => {
                                     root.open_external();
                                 }
+                            }
+
+                            if (ext-scope.has-focus): Rectangle {
+                                width: 100%;
+                                height: 100%;
+                                border-radius: Theme.radius-md;
+                                border-width: 2px;
+                                border-color: Theme.red-bright;
                             }
                         }
 
@@ -159,11 +207,35 @@ export component PreviewModal inherits Rectangle {
                                 icon_color: close-touch.has-hover ? Theme.text-primary : Theme.text-secondary;
                             }
 
+                            close-scope := FocusScope {
+                                width: 100%;
+                                height: 100%;
+                                accessible-role: button;
+                                accessible-label: "Close preview";
+                                key-pressed(event) => {
+                                    if (event.text == Key.Return || event.text == Key.Space) {
+                                        root.close();
+                                        return accept;
+                                    }
+                                    return reject;
+                                }
+                            }
+
                             close-touch := TouchArea {
+                                accessible-role: button;
+                                accessible-label: "Close preview";
                                 mouse-cursor: pointer;
                                 clicked => {
                                     root.close();
                                 }
+                            }
+
+                            if (close-scope.has-focus): Rectangle {
+                                width: 100%;
+                                height: 100%;
+                                border-radius: Theme.radius-md;
+                                border-width: 2px;
+                                border-color: Theme.red-bright;
                             }
                         }
                     }
@@ -261,11 +333,35 @@ export component PreviewModal inherits Rectangle {
                             icon_color: Theme.text-primary;
                         }
 
+                        play-scope := FocusScope {
+                            width: 100%;
+                            height: 100%;
+                            accessible-role: button;
+                            accessible-label: root.is_playing ? "Pause" : "Play";
+                            key-pressed(event) => {
+                                if (event.text == Key.Return || event.text == Key.Space) {
+                                    root.toggle_play_pause();
+                                    return accept;
+                                }
+                                return reject;
+                            }
+                        }
+
                         play-touch := TouchArea {
+                            accessible-role: button;
+                            accessible-label: root.is_playing ? "Pause" : "Play";
                             mouse-cursor: pointer;
                             clicked => {
                                 root.toggle_play_pause();
                             }
+                        }
+
+                        if (play-scope.has-focus): Rectangle {
+                            width: 100%;
+                            height: 100%;
+                            border-radius: Theme.radius-md;
+                            border-width: 2px;
+                            border-color: Theme.red-bright;
                         }
                     }
 
@@ -293,7 +389,27 @@ export component PreviewModal inherits Rectangle {
                             }
                         }
 
+                        seek-scope := FocusScope {
+                            width: 100%;
+                            height: 100%;
+                            accessible-role: slider;
+                            accessible-label: "Seek";
+                            key-pressed(event) => {
+                                if (event.text == Key.LeftArrow) {
+                                    root.seek(Math.clamp(root.progress - 0.05, 0.0, 1.0));
+                                    return accept;
+                                }
+                                if (event.text == Key.RightArrow) {
+                                    root.seek(Math.clamp(root.progress + 0.05, 0.0, 1.0));
+                                    return accept;
+                                }
+                                return reject;
+                            }
+                        }
+
                         seek-touch := TouchArea {
+                            accessible-role: slider;
+                            accessible-label: "Seek";
                             mouse-cursor: pointer;
                             clicked => {
                                 if (self.width > 0px) {
@@ -305,6 +421,15 @@ export component PreviewModal inherits Rectangle {
                                     root.seek(Math.clamp(self.mouse-x / self.width, 0.0, 1.0));
                                 }
                             }
+                        }
+
+                        if (seek-scope.has-focus): Rectangle {
+                            y: (parent.height - self.height) / 2;
+                            width: 100%;
+                            height: 16px;
+                            border-radius: 8px;
+                            border-width: 2px;
+                            border-color: Theme.red-bright;
                         }
                     }
 

@@ -23,6 +23,10 @@ export component Header inherits Rectangle {
     // at the 680px minimum window width.
     in property <bool> narrow: false;
 
+    // Set by AppWindow while a modal is open: disables keyboard focus
+    // on every header control so Tab stays inside the modal.
+    in property <bool> inert: false;
+
     // Test seam: header geometry invariants for regression tests.
     out property <length> content_right: outer.x + right-block.x + right-block.width;
     out property <length> header_width: root.width;
@@ -163,6 +167,8 @@ export component Header inherits Rectangle {
                 width: parent.width - (root.search_query != "" ? 64px : 42px);
                 height: parent.height;
                 text <=> root.search_query;
+                enabled: !root.inert;
+                accessible-label: "Search clips";
                 font-size: 12px;
                 color: Theme.text;
                 selection-background-color: Theme.red-bright;
@@ -191,6 +197,22 @@ export component Header inherits Rectangle {
                     icon_color: clear-search-touch.has-hover ? Theme.text : Theme.text-secondary;
                 }
 
+                clear-search-scope := FocusScope {
+                    width: 100%;
+                    height: 100%;
+                    enabled: !root.inert;
+                    accessible-role: button;
+                    accessible-label: "Clear search";
+                    key-pressed(event) => {
+                        if (event.text == Key.Return || event.text == Key.Space) {
+                            root.search_query = "";
+                            root.clear_search();
+                            return accept;
+                        }
+                        return reject;
+                    }
+                }
+
                 clear-search-touch := TouchArea {
                     accessible-role: button;
                     accessible-label: "Clear search";
@@ -199,6 +221,14 @@ export component Header inherits Rectangle {
                         root.search_query = "";
                         root.clear_search();
                     }
+                }
+
+                if (clear-search-scope.has-focus): Rectangle {
+                    width: 100%;
+                    height: 100%;
+                    border-radius: Theme.radius-sm;
+                    border-width: 2px;
+                    border-color: Theme.red-bright;
                 }
             }
         }
@@ -261,11 +291,36 @@ export component Header inherits Rectangle {
                     }
                 }
 
+                clear-all-scope := FocusScope {
+                    width: 100%;
+                    height: 100%;
+                    enabled: !root.inert;
+                    accessible-role: button;
+                    accessible-label: "Clear all clips";
+                    key-pressed(event) => {
+                        if (event.text == Key.Return || event.text == Key.Space) {
+                            root.clear_vault();
+                            return accept;
+                        }
+                        return reject;
+                    }
+                }
+
                 clear-all-touch := TouchArea {
+                    accessible-role: button;
+                    accessible-label: "Clear all clips";
                     mouse-cursor: pointer;
                     clicked => {
                         root.clear_vault();
                     }
+                }
+
+                if (clear-all-scope.has-focus): Rectangle {
+                    width: 100%;
+                    height: 100%;
+                    border-radius: Theme.radius-md;
+                    border-width: 2px;
+                    border-color: Theme.red-bright;
                 }
             }
 
@@ -288,6 +343,21 @@ export component Header inherits Rectangle {
                     icon_color: settings-touch.has-hover ? Theme.text-primary : Theme.text-secondary;
                 }
 
+                settings-scope := FocusScope {
+                    width: 100%;
+                    height: 100%;
+                    enabled: !root.inert;
+                    accessible-role: button;
+                    accessible-label: "Settings";
+                    key-pressed(event) => {
+                        if (event.text == Key.Return || event.text == Key.Space) {
+                            root.open_settings();
+                            return accept;
+                        }
+                        return reject;
+                    }
+                }
+
                 settings-touch := TouchArea {
                     accessible-role: button;
                     accessible-label: "Settings";
@@ -295,6 +365,14 @@ export component Header inherits Rectangle {
                     clicked => {
                         root.open_settings();
                     }
+                }
+
+                if (settings-scope.has-focus): Rectangle {
+                    width: 100%;
+                    height: 100%;
+                    border-radius: Theme.radius-md;
+                    border-width: 2px;
+                    border-color: Theme.red-bright;
                 }
             }
 
@@ -349,11 +427,36 @@ export component Header inherits Rectangle {
                     }
                 }
 
+                stop-scope := FocusScope {
+                    width: 100%;
+                    height: 100%;
+                    enabled: !root.inert;
+                    accessible-role: button;
+                    accessible-label: "Stop recording";
+                    key-pressed(event) => {
+                        if (event.text == Key.Return || event.text == Key.Space) {
+                            root.toggle_record();
+                            return accept;
+                        }
+                        return reject;
+                    }
+                }
+
                 stop-touch := TouchArea {
+                    accessible-role: button;
+                    accessible-label: "Stop recording";
                     mouse-cursor: pointer;
                     clicked => {
                         root.toggle_record();
                     }
+                }
+
+                if (stop-scope.has-focus): Rectangle {
+                    width: 100%;
+                    height: 100%;
+                    border-radius: Theme.radius-md;
+                    border-width: 2px;
+                    border-color: #ffffff;
                 }
             }
 
@@ -419,11 +522,36 @@ export component Header inherits Rectangle {
                             }
                         }
 
+                        region-scope := FocusScope {
+                            width: 100%;
+                            height: 100%;
+                            enabled: !root.inert;
+                            accessible-role: button;
+                            accessible-label: "Record region";
+                            key-pressed(event) => {
+                                if (event.text == Key.Return || event.text == Key.Space) {
+                                    root.toggle_record();
+                                    return accept;
+                                }
+                                return reject;
+                            }
+                        }
+
                         region-touch := TouchArea {
+                            accessible-role: button;
+                            accessible-label: "Record region";
                             mouse-cursor: pointer;
                             clicked => {
                                 root.toggle_record();
                             }
+                        }
+
+                        if (region-scope.has-focus): Rectangle {
+                            width: 100%;
+                            height: 100%;
+                            border-radius: 6px;
+                            border-width: 2px;
+                            border-color: Theme.red-bright;
                         }
                     }
 
@@ -481,11 +609,36 @@ export component Header inherits Rectangle {
                             }
                         }
 
+                        full-scope := FocusScope {
+                            width: 100%;
+                            height: 100%;
+                            enabled: !root.inert;
+                            accessible-role: button;
+                            accessible-label: "Record fullscreen";
+                            key-pressed(event) => {
+                                if (event.text == Key.Return || event.text == Key.Space) {
+                                    root.toggle_record_fullscreen();
+                                    return accept;
+                                }
+                                return reject;
+                            }
+                        }
+
                         full-touch := TouchArea {
+                            accessible-role: button;
+                            accessible-label: "Record fullscreen";
                             mouse-cursor: pointer;
                             clicked => {
                                 root.toggle_record_fullscreen();
                             }
+                        }
+
+                        if (full-scope.has-focus): Rectangle {
+                            width: 100%;
+                            height: 100%;
+                            border-radius: 6px;
+                            border-width: 2px;
+                            border-color: Theme.red-bright;
                         }
                     }
                 }

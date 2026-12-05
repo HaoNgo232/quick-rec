@@ -11,6 +11,11 @@ export component VaultGrid inherits Rectangle {
     in property <int> copied_clip_id: -1;
     in property <string> region_hotkey: "Super+Shift+R";
 
+    // Set by AppWindow while a modal is open: propagates keyboard
+    // exclusion into every ClipCard so background cards stay out
+    // of Tab traversal.
+    in property <bool> inert: false;
+
     callback clear_search();
     callback preview_clip(int);
     callback copy_clip_path(int);
@@ -117,11 +122,36 @@ export component VaultGrid inherits Rectangle {
                 vertical-alignment: center;
             }
 
+            clear-btn-focus := FocusScope {
+                width: 100%;
+                height: 100%;
+                enabled: !root.inert;
+                accessible-role: button;
+                accessible-label: "Clear search";
+                key-pressed(event) => {
+                    if (event.text == Key.Return || event.text == Key.Space) {
+                        root.clear_search();
+                        return accept;
+                    }
+                    return reject;
+                }
+            }
+
             clear-btn-touch := TouchArea {
+                accessible-role: button;
+                accessible-label: "Clear search";
                 mouse-cursor: pointer;
                 clicked => {
                     root.clear_search();
                 }
+            }
+
+            if (clear-btn-focus.has-focus): Rectangle {
+                width: 100%;
+                height: 100%;
+                border-radius: Theme.radius-md;
+                border-width: 2px;
+                border-color: Theme.red-bright;
             }
         }
     }
@@ -152,6 +182,7 @@ export component VaultGrid inherits Rectangle {
                 height: grid-container.card-height;
                 item: clip;
                 is_copied: root.copied_clip_id == clip.id;
+                inert: root.inert;
 
                 preview(id) => {
                     root.preview_clip(id);

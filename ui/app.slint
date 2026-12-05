@@ -111,6 +111,7 @@ export component AppWindow inherits Window {
             region_hotkey: root.region_hotkey;
             fullscreen_hotkey: root.fullscreen_hotkey;
             narrow: root.header_narrow;
+            inert: root.preview_open || root.settings_open || root.toast_visible;
 
             search_changed(q) => {
                 root.search_changed(q);
@@ -139,6 +140,7 @@ export component AppWindow inherits Window {
             search_query: root.search_query;
             copied_clip_id: root.copied_clip_id;
             region_hotkey: root.region_hotkey;
+            inert: root.preview_open || root.settings_open || root.toast_visible;
 
             clear_search => {
                 root.search_query = "";
