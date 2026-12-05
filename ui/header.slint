@@ -16,6 +16,19 @@ export component Header inherits Rectangle {
     in property <string> region_hotkey: "Super+Shift+R";
     in property <string> fullscreen_hotkey: "Super+Shift+F";
 
+    // Set by AppWindow from the window width (Window size is
+    // externally imposed, so no layout binding loop). Below the
+    // threshold, Hotkey Binding badges hide, paddings shrink, and the
+    // search floor drops to 130px. Keeps every control within bounds
+    // at the 680px minimum window width.
+    in property <bool> narrow: false;
+
+    // Test seam: header geometry invariants for regression tests.
+    out property <length> content_right: outer.x + right-block.x + right-block.width;
+    out property <length> header_width: root.width;
+    out property <length> search_width: search-box.width;
+    out property <bool> badges_compacted: narrow;
+
     callback search_changed(string);
     callback clear_search();
     callback clear_vault();
@@ -34,16 +47,24 @@ export component Header inherits Rectangle {
         background: Theme.border;
     }
 
-    HorizontalLayout {
-        padding-left: 20px;
-        padding-right: 20px;
-        spacing: 16px;
+    outer := HorizontalLayout {
+        // Explicit geometry breaks the header_narrow binding loop:
+        // the parent Header no longer sizes itself from this layout,
+        // so narrow (driven by window width) cannot feed back into
+        // the window size through padding changes.
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: 100%;
+        padding-left: root.narrow ? 10px : 20px;
+        padding-right: root.narrow ? 10px : 20px;
+        spacing: root.narrow ? 8px : 16px;
         alignment: stretch;
 
         // Left: Brand + Vault badge
         HorizontalLayout {
             horizontal-stretch: 0;
-            spacing: 12px;
+            spacing: root.narrow ? 8px : 12px;
             alignment: start;
 
             Rectangle {
@@ -98,10 +119,10 @@ export component Header inherits Rectangle {
         }
 
         // Center: Search input
-        Rectangle {
+        search-box := Rectangle {
             horizontal-stretch: 1;
-            min-width: 240px;
-            max-width: 420px;
+            min-width: root.narrow ? 130px : 240px;
+            max-width: root.narrow ? 260px : 420px;
             height: 34px;
             y: (parent.height - self.height) / 2;
             border-radius: 8px;
@@ -183,9 +204,9 @@ export component Header inherits Rectangle {
         }
 
         // Right: Clear All, Settings, Record controls
-        HorizontalLayout {
+        right-block := HorizontalLayout {
             horizontal-stretch: 0;
-            spacing: 8px;
+            spacing: root.narrow ? 6px : 8px;
             alignment: end;
 
             // Clear All button
@@ -200,8 +221,8 @@ export component Header inherits Rectangle {
                 border-color: clear-all-touch.has-hover ? Theme.red-bright.transparentize(0.7) : Theme.border;
 
                 clear-all-layout := HorizontalLayout {
-                    padding-left: 10px;
-                    padding-right: 10px;
+                    padding-left: root.narrow ? 8px : 10px;
+                    padding-right: root.narrow ? 8px : 10px;
                     spacing: 6px;
                     height: parent.height;
 
@@ -221,8 +242,9 @@ export component Header inherits Rectangle {
                     }
 
                     Rectangle {
+                        visible: !root.narrow;
                         y: (parent.height - self.height) / 2;
-                        width: size-badge-text.preferred-width + 12px;
+                        width: root.narrow ? 0px : size-badge-text.preferred-width + 12px;
                         height: 18px;
                         border-radius: Theme.radius-sm;
                         background: clear-all-touch.has-hover ? Theme.red-soft : Theme.surface-elevated;
@@ -310,8 +332,9 @@ export component Header inherits Rectangle {
                     }
 
                     Rectangle {
+                        visible: !root.narrow;
                         y: (parent.height - self.height) / 2;
-                        width: stop-kbd.preferred-width + 10px;
+                        width: root.narrow ? 0px : stop-kbd.preferred-width + 10px;
                         height: 18px;
                         border-radius: Theme.radius-sm;
                         background: #00000066;
@@ -357,9 +380,9 @@ export component Header inherits Rectangle {
                         background: region-touch.has-hover ? Theme.surface-hover : transparent;
 
                         region-btn-layout := HorizontalLayout {
-                            padding-left: 8px;
-                            padding-right: 8px;
-                            spacing: 6px;
+                            padding-left: root.narrow ? 6px : 8px;
+                            padding-right: root.narrow ? 6px : 8px;
+                            spacing: root.narrow ? 4px : 6px;
                             height: parent.height;
 
                             Rectangle {
@@ -379,8 +402,9 @@ export component Header inherits Rectangle {
                             }
 
                             Rectangle {
+                                visible: !root.narrow;
                                 y: (parent.height - self.height) / 2;
-                                width: region-kbd.preferred-width + 10px;
+                                width: root.narrow ? 0px : region-kbd.preferred-width + 10px;
                                 height: 18px;
                                 border-radius: Theme.radius-sm;
                                 background: #00000066;
@@ -419,9 +443,9 @@ export component Header inherits Rectangle {
                         background: full-touch.has-hover ? Theme.surface-hover : transparent;
 
                         full-btn-layout := HorizontalLayout {
-                            padding-left: 8px;
-                            padding-right: 8px;
-                            spacing: 6px;
+                            padding-left: root.narrow ? 6px : 8px;
+                            padding-right: root.narrow ? 6px : 8px;
+                            spacing: root.narrow ? 4px : 6px;
                             height: parent.height;
 
                             MaximizeIcon {
@@ -440,8 +464,9 @@ export component Header inherits Rectangle {
                             }
 
                             Rectangle {
+                                visible: !root.narrow;
                                 y: (parent.height - self.height) / 2;
-                                width: full-kbd.preferred-width + 10px;
+                                width: root.narrow ? 0px : full-kbd.preferred-width + 10px;
                                 height: 18px;
                                 border-radius: Theme.radius-sm;
                                 background: #00000066;

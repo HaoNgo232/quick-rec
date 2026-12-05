@@ -156,6 +156,54 @@ fn test_settings_modal_two_way_binding_without_rollback() {
 }
 
 #[test]
+fn test_header_fits_minimum_width_empty_and_populated() {
+    init_headless();
+    for clips in [0, 3] {
+        let app = AppWindow::new().expect("AppWindow::new() failed");
+        app.set_total_clips_count(clips);
+        app.set_total_size_text("12.4 MB".into());
+        app.window().set_size(LogicalSize::new(680.0, 480.0));
+        slint::platform::update_timers_and_animations();
+
+        // Compact mode must engage at the minimum window width.
+        assert!(
+            app.get_header_badges_compacted(),
+            "Expected compact header mode at 680px width (clips={clips})"
+        );
+        let width = app.get_header_width();
+        let right = app.get_header_content_right();
+        assert!(
+            right <= width,
+            "Expected header content to fit: content_right={right} > width={width} (clips={clips})"
+        );
+        // Search input stays usable in compact mode.
+        let search = app.get_header_search_width();
+        assert!(
+            search >= 100.0,
+            "Expected usable search width at minimum size: search={search} (clips={clips})"
+        );
+    }
+}
+
+#[test]
+fn test_header_primary_labels_not_clipped_at_minimum_width() {
+    // Primary labels keep priority: only secondary Hotkey Binding badges
+    // and the size badge compact below the width threshold.
+    let content =
+        std::fs::read_to_string("ui/header.slint").expect("Failed to read ui/header.slint");
+    for label in ["\"Record Region\"", "\"Fullscreen\"", "\"Clear All\""] {
+        assert!(
+            content.contains(&format!("text: {label};")),
+            "Expected primary label {label} to remain unconditional in ui/header.slint"
+        );
+    }
+    assert!(
+        !content.contains("if (!root.narrow)"),
+        "Expected badge compaction via visibility, not conditional layout removal"
+    );
+}
+
+#[test]
 fn test_header_buttons_missing_accessible_label() {
     let content =
         std::fs::read_to_string("ui/header.slint").expect("Failed to read ui/header.slint");
