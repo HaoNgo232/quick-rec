@@ -3,7 +3,13 @@ use global_hotkey::hotkey::HotKey;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
+#[cfg(target_os = "windows")]
+pub const DEFAULT_REGION_HOTKEY: &str = "Win+Shift+R";
+#[cfg(not(target_os = "windows"))]
 pub const DEFAULT_REGION_HOTKEY: &str = "Super+Shift+R";
+#[cfg(target_os = "windows")]
+pub const DEFAULT_FULLSCREEN_HOTKEY: &str = "Win+Shift+F";
+#[cfg(not(target_os = "windows"))]
 pub const DEFAULT_FULLSCREEN_HOTKEY: &str = "Super+Shift+F";
 pub const FALLBACK_REGION_HOTKEY: &str = "Ctrl+Shift+R";
 pub const FALLBACK_FULLSCREEN_HOTKEY: &str = "Ctrl+Shift+F";
@@ -92,6 +98,66 @@ pub fn normalize_hotkey_str(input: &str) -> String {
         .join("+")
 }
 
+/// Formats an internal Hotkey Binding string for display, using Windows-native
+/// modifier names (`Win`/`Ctrl`) on Windows and Linux-native names
+/// (`Super`/`Ctrl`) elsewhere. Parsing stays backward compatible via
+/// [`normalize_hotkey_str`]: saved `Super+Shift+...` and `Win+Shift+...`
+/// configurations both keep working on every platform.
+pub fn format_hotkey_display(input: &str) -> String {
+    #[cfg(target_os = "windows")]
+    {
+        format_hotkey_display_windows(input)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        format_hotkey_display_unix(input)
+    }
+}
+
+pub fn format_hotkey_display_windows(input: &str) -> String {
+    input
+        .split('+')
+        .map(|part| {
+            let trimmed = part.trim();
+            if trimmed.eq_ignore_ascii_case("super")
+                || trimmed.eq_ignore_ascii_case("meta")
+                || trimmed.eq_ignore_ascii_case("win")
+            {
+                "Win"
+            } else if trimmed.eq_ignore_ascii_case("control")
+                || trimmed.eq_ignore_ascii_case("ctrl")
+            {
+                "Ctrl"
+            } else {
+                trimmed
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("+")
+}
+
+pub fn format_hotkey_display_unix(input: &str) -> String {
+    input
+        .split('+')
+        .map(|part| {
+            let trimmed = part.trim();
+            if trimmed.eq_ignore_ascii_case("win")
+                || trimmed.eq_ignore_ascii_case("meta")
+                || trimmed.eq_ignore_ascii_case("super")
+            {
+                "Super"
+            } else if trimmed.eq_ignore_ascii_case("control")
+                || trimmed.eq_ignore_ascii_case("ctrl")
+            {
+                "Ctrl"
+            } else {
+                trimmed
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("+")
+}
+
 /// Parses a hotkey string into a `global_hotkey::hotkey::HotKey`.
 pub fn parse_hotkey(input: &str) -> Result<HotKey> {
     let normalized = normalize_hotkey_str(input);
@@ -135,5 +201,41 @@ mod tests {
         assert!(parse_hotkey("Win+Shift+F").is_ok());
         assert!(parse_hotkey("Ctrl+Shift+R").is_ok());
         assert!(parse_hotkey("Ctrl+Shift+F").is_ok());
+    }
+
+    #[test]
+    fn test_hotkey_display_formatting_windows_vs_unix() {
+        // Windows-native labels: `Win`/`Ctrl` regardless of saved spelling.
+        assert_eq!(
+            format_hotkey_display_windows("Super+Shift+R"),
+            "Win+Shift+R"
+        );
+        assert_eq!(format_hotkey_display_windows("Win+Shift+F"), "Win+Shift+F");
+        assert_eq!(
+            format_hotkey_display_windows("Control+Shift+R"),
+            "Ctrl+Shift+R"
+        );
+        // Unix labels keep `Super`/`Ctrl` terminology.
+        assert_eq!(
+            format_hotkey_display_unix("Win+Shift+R"),
+            "Super+Shift+R"
+        );
+        assert_eq!(
+            format_hotkey_display_unix("Super+Shift+F"),
+            "Super+Shift+F"
+        );
+        assert_eq!(
+            format_hotkey_display_unix("Control+Shift+F"),
+            "Ctrl+Shift+F"
+        );
+        // Backward-compatible parse: both spellings register on every platform.
+        assert!(parse_hotkey("Super+Shift+R").is_ok());
+        assert!(parse_hotkey("Win+Shift+R").is_ok());
+        // Display formatter tracks the platform defaults.
+        assert_eq!(format_hotkey_display(DEFAULT_REGION_HOTKEY), DEFAULT_REGION_HOTKEY);
+        assert_eq!(
+            format_hotkey_display(DEFAULT_FULLSCREEN_HOTKEY),
+            DEFAULT_FULLSCREEN_HOTKEY
+        );
     }
 }

@@ -25,8 +25,8 @@ export component AppWindow inherits Window {
     in-out property <string> search_query: "";
     in property <bool> is_recording: false;
     in property <int> copied_clip_id: -1;
-    in property <string> region_hotkey: "Super+Shift+R";
-    in property <string> fullscreen_hotkey: "Super+Shift+F";
+    in property <string> region_hotkey: "Win+Shift+R";
+    in property <string> fullscreen_hotkey: "Win+Shift+F";
 
     // Preview Modal State
     in property <bool> preview_open: false;
@@ -51,8 +51,8 @@ export component AppWindow inherits Window {
             settings-modal.focus_modal();
         }
     }
-    in-out property <string> settings_region_hotkey: "Super+Shift+R";
-    in-out property <string> settings_fullscreen_hotkey: "Super+Shift+F";
+    in-out property <string> settings_region_hotkey: "Win+Shift+R";
+    in-out property <string> settings_fullscreen_hotkey: "Win+Shift+F";
     in property <bool> fallback_hotkey_active: false;
     in property <string> fallback_hotkey_note: "";
 

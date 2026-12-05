@@ -3,8 +3,8 @@ import { CloseIcon } from "icons.slint";
 
 export component SettingsModal inherits Rectangle {
     in property <bool> is_open: false;
-    in-out property <string> region_hotkey: "Super+Shift+R";
-    in-out property <string> fullscreen_hotkey: "Super+Shift+F";
+    in-out property <string> region_hotkey: "Win+Shift+R";
+    in-out property <string> fullscreen_hotkey: "Win+Shift+F";
     in property <bool> fallback_active: false;
     in property <string> fallback_message: "";
 
@@ -188,7 +188,7 @@ export component SettingsModal inherits Rectangle {
                 }
 
                 Text {
-                    text: "Examples: Super+Shift+R, Ctrl+Shift+R, Alt+F9";
+                    text: "Examples: Win+Shift+R, Ctrl+Shift+R, Alt+F9";
                     font-size: 11px;
                     color: Theme.text-muted;
                 }
