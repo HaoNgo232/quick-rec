@@ -88,7 +88,9 @@ pub fn normalize_hotkey_str(input: &str) -> String {
             let trimmed = part.trim();
             if trimmed.eq_ignore_ascii_case("win") || trimmed.eq_ignore_ascii_case("meta") {
                 "Super"
-            } else if trimmed.eq_ignore_ascii_case("ctrl") {
+            } else if trimmed.eq_ignore_ascii_case("ctrl")
+                || trimmed.eq_ignore_ascii_case("control")
+            {
                 "Control"
             } else {
                 trimmed
@@ -201,6 +203,15 @@ mod tests {
         assert!(parse_hotkey("Win+Shift+F").is_ok());
         assert!(parse_hotkey("Ctrl+Shift+R").is_ok());
         assert!(parse_hotkey("Ctrl+Shift+F").is_ok());
+    }
+
+    #[test]
+    fn test_hotkey_full_word_control_normalizes_case_insensitively() {
+        // Bare "CONTROL"/"Control" normalize to canonical "Control" but still
+        // parse (backward compat with existing saved configs).
+        assert_eq!(normalize_hotkey_str("CONTROL+Shift+R"), "Control+Shift+R");
+        assert_eq!(normalize_hotkey_str("Control+Shift+R"), "Control+Shift+R");
+        assert!(parse_hotkey("CONTROL+Shift+R").is_ok());
     }
 
     #[test]
