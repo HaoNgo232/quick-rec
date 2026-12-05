@@ -10,3 +10,7 @@
 - [ ] Existing saved `Super+Shift+...` or `Win+Shift+...` user configurations continue to parse and register without breaking backward compatibility.
 - [ ] Header `Record Region` and `Fullscreen` Hotkey Binding badges reflect the active Windows-formatted bindings.
 - [ ] Automated unit tests verify Windows vs Unix Hotkey Binding formatting and normalization.
+
+## Comments
+
+Resolved on integration branch `feat/ux-audit-fixes-integration`. Auditor verdict GO: check/clippy/test green, 42/42 tests pass. Headless-unverifiable items (live Tab order, focus-ring pixels, backdrop pixels, UIA tree) need manual Windows spot-check.

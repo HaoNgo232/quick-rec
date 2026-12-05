@@ -11,3 +11,7 @@
 - [ ] Deskboard clipboard copy is not triggered for failed/empty output.
 - [ ] An informative error toast is shown instead of `"Recording saved & path copied"`.
 - [ ] Automated test covers `0 B` output handling and verifies Vault remains unchanged.
+
+## Comments
+
+Resolved on integration branch `feat/ux-audit-fixes-integration`. Auditor verdict GO: check/clippy/test green, 42/42 tests pass. Headless-unverifiable items (live Tab order, focus-ring pixels, backdrop pixels, UIA tree) need manual Windows spot-check.

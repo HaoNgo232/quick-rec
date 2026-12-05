@@ -10,3 +10,7 @@
 - [ ] Pressing `Escape` while a Settings modal is open continues to cancel without overwriting the saved Hotkey Binding.
 - [ ] Hovering or keyboard-focusing the icon-only `Open` and `Delete` buttons on a Clip card displays a clear English tooltip describing the action.
 - [ ] Regression tests verify key-combination capture formatting and `Escape` cancellation.
+
+## Comments
+
+Resolved on integration branch `feat/ux-audit-fixes-integration`. Auditor verdict GO: check/clippy/test green, 42/42 tests pass. Headless-unverifiable items (live Tab order, focus-ring pixels, backdrop pixels, UIA tree) need manual Windows spot-check.

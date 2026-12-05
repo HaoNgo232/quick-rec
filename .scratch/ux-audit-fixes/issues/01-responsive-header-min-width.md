@@ -10,3 +10,7 @@
 - [ ] Primary labels (`Record Region`, `Fullscreen`) are never truncated or pushed off-screen at minimum window width (secondary Hotkey Binding badges may compact/hide below a narrow width threshold if needed).
 - [ ] Search input remains usable at minimum width and does not collapse below a readable width when `Clear All` is displayed.
 - [ ] Regression test verifies header bounds at minimum window size with both empty and populated Vault states.
+
+## Comments
+
+Resolved on integration branch `feat/ux-audit-fixes-integration`. Auditor verdict GO: check/clippy/test green, 42/42 tests pass. Headless-unverifiable items (live Tab order, focus-ring pixels, backdrop pixels, UIA tree) need manual Windows spot-check.

@@ -12,3 +12,7 @@
 - [ ] Focused buttons display a clear visual focus ring and activate on `Enter` or `Space`.
 - [ ] When `Settings` or `Preview` modal is open, background Vault controls are excluded from `Tab` traversal and focus stays within the modal.
 - [ ] Regression tests verify `Tab` navigation, `Enter`/`Space` activation, and modal focus isolation.
+
+## Comments
+
+Resolved on integration branch `feat/ux-audit-fixes-integration`. Auditor verdict GO: check/clippy/test green, 42/42 tests pass. Headless-unverifiable items (live Tab order, focus-ring pixels, backdrop pixels, UIA tree) need manual Windows spot-check.
