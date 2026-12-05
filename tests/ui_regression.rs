@@ -170,6 +170,39 @@ fn test_header_buttons_missing_accessible_label() {
 }
 
 #[test]
+fn test_recording_pill_stop_target_size() {
+    init_headless();
+    let content = std::fs::read_to_string("ui/recording_pill.slint")
+        .expect("Failed to read ui/recording_pill.slint");
+    assert!(
+        content.contains("height: 40px;"),
+        "Expected pill container height 40px in ui/recording_pill.slint"
+    );
+    assert!(
+        content.contains("height: 28px;"),
+        "Expected Stop button height >=28px in ui/recording_pill.slint"
+    );
+    assert!(
+        content.contains("y: (parent.height - self.height) / 2;"),
+        "Expected Stop button vertically centered in pill"
+    );
+    assert!(
+        content.contains("accessible-role: button;")
+            && content.contains("accessible-label: \"Stop recording\""),
+        "Expected Stop button to retain button role and label"
+    );
+
+    let pill = RecordingPillWindow::new().expect("RecordingPillWindow::new() failed");
+    let fired = Rc::new(Cell::new(false));
+    let fired_clone = fired.clone();
+    pill.on_stop_clicked(move || {
+        fired_clone.set(true);
+    });
+    pill.invoke_stop_clicked();
+    assert!(fired.get(), "Expected stop_clicked to fire");
+}
+
+#[test]
 fn test_theme_hardcoded_red_accents() {
     let header =
         std::fs::read_to_string("ui/header.slint").expect("Failed to read ui/header.slint");
