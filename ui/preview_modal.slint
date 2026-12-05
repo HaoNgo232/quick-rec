@@ -38,7 +38,10 @@ export component PreviewModal inherits Rectangle {
                 root.close();
                 return accept;
             }
-            if (event.text == Key.Space) {
+            // Only toggle when no inner control holds focus: focused
+            // buttons accept Space themselves and it never reaches here,
+            // so this fires solely from the modal's own initial focus.
+            if (event.text == Key.Space && self.has-focus) {
                 root.toggle_play_pause();
                 return accept;
             }
