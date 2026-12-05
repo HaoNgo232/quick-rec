@@ -56,6 +56,21 @@ export component AppWindow inherits Window {
     in property <bool> fallback_hotkey_active: false;
     in property <string> fallback_hotkey_note: "";
 
+    // Window size is externally imposed, so this avoids a layout
+    // binding loop. Threshold 1120px keeps the full layout (search
+    // floor 240px plus all Hotkey Binding badges) only on wide
+    // windows. Compact mode hides secondary badges, shrinks paddings,
+    // and drops the search floor to 130px so every control stays
+    // within bounds at the 680px minimum window width.
+    property <bool> header_narrow: root.width < 1120px;
+
+    // Test seam: AppWindow-level header geometry for regression tests.
+    // One-way bindings reading the Header child's out-properties.
+    out property <length> header-content-right: header.content_right;
+    out property <length> header-width: header.header_width;
+    out property <length> header-search-width: header.search_width;
+    out property <bool> header-badges-compacted: header.badges_compacted;
+
     // Toast State
     in property <bool> toast_visible: false;
     in property <string> toast_message: "";
@@ -88,13 +103,14 @@ export component AppWindow inherits Window {
     callback dismiss_toast();
 
     VerticalLayout {
-        Header {
+        header := Header {
             search_query <=> root.search_query;
             is_recording: root.is_recording;
             total_clips_count: root.total_clips_count;
             total_size_text: root.total_size_text;
             region_hotkey: root.region_hotkey;
             fullscreen_hotkey: root.fullscreen_hotkey;
+            narrow: root.header_narrow;
 
             search_changed(q) => {
                 root.search_changed(q);
