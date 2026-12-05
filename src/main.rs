@@ -741,6 +741,7 @@ fn main() -> Result<()> {
         ui.on_preview_clip(move |id| {
             if let Some(u) = ui_weak.upgrade() {
                 ctrl_c.stop_preview(&u);
+                u.set_settings_open(false);
                 if let Ok(records) = ctrl_c.vault.list(500, 0) {
                     if let Some(rec) = records.into_iter().find(|r| r.id == id as i64) {
                         let fname = Path::new(&rec.file_path)
@@ -854,6 +855,7 @@ fn main() -> Result<()> {
         let ctrl_c = Rc::clone(&ctrl);
         ui.on_open_settings(move || {
             if let Some(u) = ui_weak.upgrade() {
+                ctrl_c.stop_preview(&u);
                 let s = ctrl_c.settings.lock().unwrap().clone();
                 u.set_settings_region_hotkey(format_hotkey_display(&s.region_hotkey).into());
                 u.set_settings_fullscreen_hotkey(
