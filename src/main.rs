@@ -8,7 +8,8 @@ use quick_rec_lib::platform::{self, SingleInstanceCommand};
 use quick_rec_lib::preview::PreviewPlayer;
 use quick_rec_lib::recorder::{Recorder, Rect};
 use quick_rec_lib::settings::{
-    parse_hotkey, Settings, FALLBACK_FULLSCREEN_HOTKEY, FALLBACK_REGION_HOTKEY,
+    format_hotkey_display, parse_hotkey, Settings, FALLBACK_FULLSCREEN_HOTKEY,
+    FALLBACK_REGION_HOTKEY,
 };
 use quick_rec_lib::vault::{ClipRecord, Vault};
 use slint::{ComponentHandle, Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
@@ -85,8 +86,8 @@ impl AppController {
         let settings = self.settings.lock().unwrap().clone();
         let mut fallback_used = false;
         let mut fallback_notes = Vec::new();
-        let mut active_region_str = settings.region_hotkey.clone();
-        let mut active_fullscreen_str = settings.fullscreen_hotkey.clone();
+        let mut active_region_str = format_hotkey_display(&settings.region_hotkey);
+        let mut active_fullscreen_str = format_hotkey_display(&settings.fullscreen_hotkey);
 
         // Region hotkey
         match parse_hotkey(&settings.region_hotkey) {
@@ -100,10 +101,11 @@ impl AppController {
                         *self.region_hk_id.lock().unwrap() = Some(fb.id());
                         *self.registered_region_hk.lock().unwrap() = Some(fb);
                         fallback_used = true;
-                        active_region_str = FALLBACK_REGION_HOTKEY.to_string();
+                        active_region_str = format_hotkey_display(FALLBACK_REGION_HOTKEY);
                         fallback_notes.push(format!(
                             "{} reserved; using {}",
-                            settings.region_hotkey, FALLBACK_REGION_HOTKEY
+                            format_hotkey_display(&settings.region_hotkey),
+                            format_hotkey_display(FALLBACK_REGION_HOTKEY)
                         ));
                     }
                 }
@@ -122,10 +124,11 @@ impl AppController {
                         *self.fullscreen_hk_id.lock().unwrap() = Some(fb.id());
                         *self.registered_fullscreen_hk.lock().unwrap() = Some(fb);
                         fallback_used = true;
-                        active_fullscreen_str = FALLBACK_FULLSCREEN_HOTKEY.to_string();
+                        active_fullscreen_str = format_hotkey_display(FALLBACK_FULLSCREEN_HOTKEY);
                         fallback_notes.push(format!(
                             "{} reserved; using {}",
-                            settings.fullscreen_hotkey, FALLBACK_FULLSCREEN_HOTKEY
+                            format_hotkey_display(&settings.fullscreen_hotkey),
+                            format_hotkey_display(FALLBACK_FULLSCREEN_HOTKEY)
                         ));
                     }
                 }
@@ -843,8 +846,10 @@ fn main() -> Result<()> {
         ui.on_open_settings(move || {
             if let Some(u) = ui_weak.upgrade() {
                 let s = ctrl_c.settings.lock().unwrap().clone();
-                u.set_settings_region_hotkey(s.region_hotkey.into());
-                u.set_settings_fullscreen_hotkey(s.fullscreen_hotkey.into());
+                u.set_settings_region_hotkey(format_hotkey_display(&s.region_hotkey).into());
+                u.set_settings_fullscreen_hotkey(
+                    format_hotkey_display(&s.fullscreen_hotkey).into(),
+                );
                 u.set_settings_open(true);
             }
         });
@@ -882,8 +887,12 @@ fn main() -> Result<()> {
             if let Some(u) = ui_weak.upgrade() {
                 let mut s = ctrl_c.settings.lock().unwrap();
                 s.reset_defaults();
-                u.set_settings_region_hotkey(s.region_hotkey.clone().into());
-                u.set_settings_fullscreen_hotkey(s.fullscreen_hotkey.clone().into());
+                u.set_settings_region_hotkey(
+                    format_hotkey_display(&s.region_hotkey).into(),
+                );
+                u.set_settings_fullscreen_hotkey(
+                    format_hotkey_display(&s.fullscreen_hotkey).into(),
+                );
             }
         });
     }
